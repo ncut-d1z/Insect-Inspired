@@ -41,7 +41,14 @@ def source_timing():
         events.sort()
         for (a,b,x),(c,_,y) in zip(events,events[1:]):
             require(b<=c and (provider!="crossref" or (c-a).total_seconds()>=1),"Provider overlap or premature request "+x+" "+y)
-    return dict(requests=sum(outcomes.values()),by_status=dict(outcomes),by_source={k:len(v) for k,v in families.items()},overlaps=0,crossref_short_intervals=0)
+    events = sorted((when, change) for requests in families.values() for start, end, _ in requests
+                    if start < end for when, change in ((start, 1), (end, -1)))
+    active = peak = 0
+    for _, change in events:
+        active += change
+        peak = max(peak, active)
+    return dict(requests=sum(outcomes.values()),by_status=dict(outcomes),by_source={k:len(v) for k,v in families.items()},
+                max_concurrent_provider_requests=peak,overlaps=0,crossref_short_intervals=0)
 
 
 def freeze():
@@ -77,6 +84,18 @@ def freeze():
             require(k not in side,"Double-counted side transaction "+k)
             side[k]=v
         count=end
+    plans = sorted((REPORTS/(RUN+"-identities")).glob("*.json"))
+    cursor = hits = lookups = groups = 0
+    for path in plans:
+        plan = read(path)
+        require(plan["starting_index"] == cursor and cursor < plan["next_index"] <= count, "Identity plan ranges differ")
+        cursor = plan["next_index"]
+        verify_inputs(plan,inputs)
+        inputs[path.relative_to(ROOT).as_posix()] = digest(path)
+        hits += plan["cached_or_canonical_identifier_count"]
+        lookups += sum(plan["ids_to_lookup"].values())
+        groups += len(plan["groups"])
+    require(cursor==count,"Identity plans do not cover every registered parent")
     versions=read(VERSIONS);gaps=read(GAPS)
     for p,d in ((VERSIONS,versions),(GAPS,gaps)):
         inputs[p.relative_to(ROOT).as_posix()]=digest(p);verify_inputs(d,inputs)
@@ -97,6 +116,7 @@ def freeze():
                 new_crossdate_tasks=stats["new_version_tasks"],remaining_original_parents=len(original)-count,next_original_key=original[count]["work_key"],
                 next_frontier_count=len(upcoming),original_bibliographies_verified_complete=0,no_visible_positions=empty,
                 scientific_reviews=dict(gaps=gaps["counts"],versions=versions["counts"]),integration=side,source_timing=timing,
+                identity_lookup=dict(plans=len(plans),cached_or_canonical_count_within_plans=hits,identifiers_to_lookup_within_plans=lookups,groups=groups),
                 manual_review_items=len(manual),canonical_input_hashes=inputs)
     frontier=dict(run_id=RUN,scope_id=run["scope_id"],checkpoint_id=CP,source_frontier=run["source_frontier"],source_frontier_sha256=run["source_frontier_sha256"],
                   canonical_parents=count,canonical_positions=report["canonical_positions"],remaining_original_parents=len(original)-count,
@@ -110,7 +130,8 @@ def freeze():
 
 def narrative(study,cp,proofs):
     g=study["scientific_reviews"]["gaps"];v=study["scientific_reviews"]["versions"]
-    budget=read(STATE)["budget"]; counts=cp["counts"]
+    state=read(STATE);budget=state["budget"]; counts=cp["counts"]
+    pending_versions=state["inherited_version_questions"]-v['original_version_supported']+study['new_crossdate_tasks']
     return f"""# CP-0015 研究进度
 
 本轮从 CP14 保存的《Visuomotor Ataxia》开始。每批 128 篇，证据范围为书目信息、摘要和参考文献列表。
@@ -118,7 +139,7 @@ def narrative(study,cp,proofs):
 | 阶段 | 本轮成果 | 仍待处理 |
 | --- | --- | --- |
 | P3 向后书目 | 已登记 {study['canonical_parents']:,} 篇母文献，其中 {study['with_entries']:,} 篇取得条目。共 {study['canonical_positions']:,} 个来源位置，已识别 {study['resolved_positions']:,} 个目标。含继承空项复核，本轮新增 {study['new_backward_works']:,} 篇规范文献及 {study['new_backward_edges']:,} 条去重引用边。 | 新队列有 {study['without_entries']:,} 篇无可归属条目，{study['unresolved_positions']:,} 个位置身份未定。原始队列余 {study['remaining_original_parents']:,} 篇。 |
-| P4 版本复核 | 逐项核对 {v['reviewed_items']} 件，支持具体原始版次 {v['original_version_supported']} 件。 | 本次逐项复核中 {v['still_open']} 件仍未定。向后检索又产生 {study['new_crossdate_tasks']} 条跨日期复核任务。 |
+| P4 版本复核 | 逐项核对 {v['reviewed_items']} 件，支持具体原始版次 {v['original_version_supported']} 件。 | 本次逐项复核中 {v['still_open']} 件仍未定。向后检索又产生 {study['new_crossdate_tasks']} 条跨日期复核任务，版本队列计算余 {pending_versions:,} 件。 |
 | P5 研究主体 | 核对 {g['checked_bylines']} 个署名位置和发表时登记的机构信息。 | 新确认的正式项目归属 {g['new_confirmed_projects']} 项。仅凭资助或署名字段无法确定的身份继续待查。 |
 | P6 主题证据 | 复核 {g['reviewed_abstracts']} 篇摘要，新增达到门禁的判断 {g['new_eligible_assessments']} 项。 | 全库活动评估 {counts['assessments']} 项，已达标 {counts['eligible_claims']} 项，其他事项保留待核实。 |
 
@@ -127,6 +148,8 @@ def narrative(study,cp,proofs):
 ## 维护与同步
 
 实际请求 {study['source_timing']['requests']}/{budget['external_requests']} 次，人工复核 {study['manual_review_items']}/{budget['manual_review_items']} 项。Git 发布、工单维护和验收单独记录。全库审计错误 {proofs['cp15-data-audit.json']['error_count']} 项，警告 {proofs['cp15-data-audit.json']['warning_count']} 项。两次独立导出逐文件核对，Windows 上以 Biber 核对完整书目，并以 Chrome 和 Edge 验证离线页面。
+
+身份检索计划内，{study['identity_lookup']['cached_or_canonical_count_within_plans']:,} 个标识命中既有记录或回执，{study['identity_lookup']['identifiers_to_lookup_within_plans']:,} 个进入 {study['identity_lookup']['groups']} 个补查组。标识在每份计划内去重。按实际请求起止时间，不同来源最高有 {study['source_timing']['max_concurrent_provider_requests']} 个请求并行。工单到期维护产生 {counts['run13_deadline_task_events']:,} 条事件、{counts['run13_deadline_field_transitions']:,} 次字段变更。
 
 下一游标为 {study['next_original_key']}。含新发现文献，继续检索队列共 {study['next_frontier_count']:,} 项。P3–P6 均保持开放。
 
