@@ -147,6 +147,8 @@ def apply(start, end, hooks=()):
             continue
         from importlib import import_module
         supplement = import_module(supplementary)
+        if supplementary == "run13_version_addendum" and not getattr(supplement, "ready_for_canonical", False):
+            continue
         report_path = supplement.REPORT.relative_to(ROOT).as_posix()
         if subprocess.check_output(["git", "ls-tree", "--name-only", "HEAD", "--", report_path], cwd=ROOT).strip():
             hooks.append(supplementary)
@@ -213,6 +215,9 @@ def main():
     elif a.action == "hydrate":
         hydrate(a.start, a.end, a.offset, a.groups, plans=PLANS, run_id=RUN, requester=partial(query, cohort=label(a.start,a.end)))
     else:
+        handoff = private_directory(RUN) / "staged-worker-boundary"
+        if handoff.exists() and a.start >= int(handoff.read_text()):
+            raise RuntimeError("This unpublished batch has been assigned to the outside-lock staging worker")
         apply(a.start, a.end, a.hook)
 
 
