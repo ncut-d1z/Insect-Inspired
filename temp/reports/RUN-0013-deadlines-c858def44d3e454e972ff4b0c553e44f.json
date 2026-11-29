@@ -1,0 +1,82 @@
+{
+  "run_id": "RUN-0013",
+  "scope_id": "SCOPE-0001",
+  "target_checkpoint": "CP-0015",
+  "parent_checkpoint": "CP-0014",
+  "evaluated_at_utc": "2026-11-29T03:47:00.834550Z",
+  "open_unknowns": 615603,
+  "due": 65053,
+  "task_events": 6,
+  "field_transitions": 6,
+  "next_deadline_at_utc": "2026-11-29T04:13:35.359036Z",
+  "changed_records_by_dataset": {
+    "assessments": 1,
+    "projects": 1
+  },
+  "maintenance_only": true,
+  "external_requests": 0,
+  "manual_reviews": 0,
+  "new_assessments": 0,
+  "new_works": 0,
+  "input_receipts": {
+    "temp/runs/RUN-0013.json": "66b8e78d6e3dc3d7e335691786e7c4b44aa7e1f248966b030299677fe2270a63"
+  },
+  "implementation_sha256": "bfdf3f4e43cbad1e30d11a6163761be2ce38a861d17d9434cf98b9088ebb659c",
+  "before_commit": "e064ec8e113acece7130b05677e500aa9d704efd",
+  "datasets": {
+    "assessments": {
+      "logical_records": 73,
+      "logical_sha256": "333b554fa13f7aeeaaa0997f2acbf16ef1485ad02348eb189b0e939a2e497f13",
+      "replacements": [
+        {
+          "id": "A-RUN09-S06-L04-bIPS-mixture",
+          "before_sha256": "2747f115feb06a286bbed4dd236f32e4683929e70490071c2ed75aab9fe60f06",
+          "after_sha256": "de3efe31f4e44a9fd073046bb05af491d1a4d81274033c88e9a2b814784638d7"
+        }
+      ],
+      "appended_ids": []
+    },
+    "projects": {
+      "logical_records": 8,
+      "logical_sha256": "8b97dcc55c6a16d8be63e16ccf146b737479e4cf05b358d4b79205bf408dcfc9",
+      "replacements": [
+        {
+          "id": "PRJ-CONGENTO-LISBOA-01-0145-FEDER-022170",
+          "before_sha256": "232e6d967d0b0825464c55e8bfa12919a4d8b5f25bd039dab9e86f2c2c1fef37",
+          "after_sha256": "f70cc88606d21ce5d203f1f5d09b6440a9ae3d576a5b61216421ae4b81f6009b"
+        }
+      ],
+      "appended_ids": []
+    },
+    "tasks": {
+      "logical_records": 1651774,
+      "logical_sha256": "28c62549a1b75f9c3d4b679e3f44e91d2a739b9fe2c44d7615bd8bbee0b5cfba",
+      "replacements": [],
+      "appended_ids": [
+        "T-RUN09-F-0f9cec34b0cf2373ad",
+        "T-RUN09-F-2b9796b6f8707e6349",
+        "T-RUN09-F-6314ea2b380dfebc81",
+        "T-RUN09-F-8f33e3a6036f730077",
+        "T-RUN09-F-9f22a97ed9b513b9a6",
+        "T-RUN09-F-d2788f8f819e55245f"
+      ]
+    }
+  },
+  "checkpoint_status": "pending_validation",
+  "field_change_parts": [
+    {
+      "path": "temp/reports/RUN-0013-deadlines-c858def44d3e454e972ff4b0c553e44f/fields-0001.jsonl",
+      "bytes": 1789,
+      "sha256": "9860d501dcdfd1cc8e5f3abac91371d3bc0034471d91adaa36508d3beda34ac2",
+      "records": 2
+    }
+  ],
+  "task_event_parts": [
+    {
+      "path": "temp/reports/RUN-0013-deadlines-c858def44d3e454e972ff4b0c553e44f/events-0001.jsonl",
+      "bytes": 2076,
+      "sha256": "2e0e6ab9d5db18e75c5f6c556fcc4922eacc516428369db16cd22394efc0a500",
+      "records": 6
+    }
+  ]
+}
