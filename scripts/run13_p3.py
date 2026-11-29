@@ -108,10 +108,12 @@ def main():
     parser.add_argument("--groups", type=int, default=12)
     parser.add_argument("--hook", action="append", default=[], choices=("run13_gap_review","run13_version_reviews"))
     a = parser.parse_args()
-    if not 0 <= a.start < a.end <= read(STATE)["queue_count"]:
+    queue_count = read(STATE)["queue_count"]
+    if not 0 <= a.start < a.end <= queue_count:
         parser.error("Invalid saved cohort range")
-    if a.action in ("source","apply") and a.end-a.start != 128:
-        parser.error("Use exactly 128 parents per ordered batch")
+    final_partial_batch = a.end == queue_count and 0 < a.end - a.start < 128
+    if a.action in ("source","apply") and (a.start % 128 or (a.end - a.start != 128 and not final_partial_batch)):
+        parser.error("Use aligned 128-parent batches up to the actual end of the saved queue")
     if a.action == "source":
         run(a.start, a.end-a.start, run_id=RUN, checkpoint=CP, state_path=STATE,
             reports=REPORTS, requester=query, dataset_reader=frozen_rows)
