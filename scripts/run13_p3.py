@@ -77,6 +77,16 @@ def apply(start, end, hooks=()):
                          if any(x["task_id"] in owners for x in read(p)["owners"])]
     paths.update(identity_receipts)
     reviews = {}
+    hooks = list(hooks)
+    supplementary = "run13_version_addendum"
+    if supplementary not in hooks and not any(supplementary in read(p).get("side_reviews", {}) for p in prior):
+        module_path = "scripts/" + supplementary + ".py"
+        if subprocess.check_output(["git", "ls-tree", "--name-only", "HEAD", "--", module_path], cwd=ROOT).strip():
+            from importlib import import_module
+            supplement = import_module(supplementary)
+            report_path = supplement.REPORT.relative_to(ROOT).as_posix()
+            if subprocess.check_output(["git", "ls-tree", "--name-only", "HEAD", "--", report_path], cwd=ROOT).strip():
+                hooks.append(supplementary)
     for name in hooks:
         from importlib import import_module
         module = import_module(name)
@@ -94,9 +104,13 @@ def apply(start, end, hooks=()):
                   coverage=coverage, discovered_worklist=ledger.new_frontier, added_counts=counts,
                   input_receipts={p.relative_to(ROOT).as_posix():digest(p) for p in ledger.input_paths},
                   side_reviews=reviewed)
+    assembled = monotonic()
+    print("Assembled", label(start, end), "seconds", round(assembled - before, 2), flush=True)
     apply_batch(ledger.changes, {k: list(v.values()) for k,v in ledger.adds.items() if v},
                 record, report.relative_to(ROOT).as_posix(), allow_parallel_files=True)
-    print("Registered", label(start,end), counts, "seconds", round(monotonic()-before,2), flush=True)
+    completed = monotonic()
+    print("Registered", label(start, end), counts, "write_seconds", round(completed - assembled, 2),
+          "total_seconds", round(completed - before, 2), flush=True)
 
 
 def main():
@@ -106,7 +120,7 @@ def main():
     parser.add_argument("end", type=int)
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--groups", type=int, default=12)
-    parser.add_argument("--hook", action="append", default=[], choices=("run13_gap_review","run13_version_reviews"))
+    parser.add_argument("--hook", action="append", default=[], choices=("run13_gap_review","run13_version_reviews","run13_version_addendum"))
     a = parser.parse_args()
     queue_count = read(STATE)["queue_count"]
     if not 0 <= a.start < a.end <= queue_count:
