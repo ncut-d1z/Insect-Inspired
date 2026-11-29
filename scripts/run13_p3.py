@@ -4,11 +4,12 @@ from functools import partial
 from pathlib import Path
 import hashlib
 import json
+import re
 import subprocess
 from history_run10 import blobs
 from escalate_unknown_run7 import parts_for
 from time import monotonic, sleep
-from run10_reference_records import token
+from run10_reference_records import doi, norm, token
 from run11_source_limits import locked, private_directory
 from run12_reference_search import deferred
 
@@ -29,6 +30,46 @@ class Canonical(CurrentCanonical):
     checkpoint = CP
     id_prefix = "R13"
     metadata_prefixes = (*CurrentCanonical.metadata_prefixes, "Q-RUN13-ID-")
+
+    def printed_chapter_title(self, raw):
+        if raw.get("article-title") or raw.get("chapter-title") or not raw.get("volume-title"):
+            return None
+        identifier = doi(raw.get("DOI"))
+        first_page = str(raw.get("first-page") or "").strip()
+        byline = raw.get("author") or ""
+        printed = re.split(r"\bIn\s*:\s*",raw.get("unstructured") or "",maxsplit=1,flags=re.I)
+        if not identifier or not first_page or not byline or not raw.get("year") or len(printed)!=2:
+            return None
+        chapter,container = printed
+        volume_title = norm(raw["volume-title"])
+        if not volume_title or volume_title not in norm(container):
+            return None
+        if not re.search(r"\b(?:pp?\.?|pages?)\s*" + re.escape(first_page) + r"(?!\w)",container,re.I):
+            return None
+        records = [r for r,q in self.metas.get(identifier,()) if q["source_id"]=="crossref" and r.get("doi")==identifier]
+        matches = set()
+        for record in records:
+            authors = record.get("authors") or []
+            family = (authors[0].get("lastName") or "") if authors else ""
+            registered_page = re.split(r"[-–—]",str(record.get("pages") or ""),maxsplit=1)[0].strip()
+            title = record.get("title") or ""
+            author_pattern = r"(?<!\w)" + re.escape(family) + r"(?!\w)"
+            if (record.get("document_type")!="book-chapter" or not family or not norm(title)
+                    or str(record.get("year") or "")!=str(raw.get("year") or "")
+                    or registered_page!=first_page or not norm(chapter).endswith(norm(title))
+                    or not re.search(author_pattern,byline,re.I) or not re.search(author_pattern,chapter,re.I)):
+                return None
+            matches.add(title)
+        return next(iter(matches)) if len(matches)==1 else None
+
+    def resolve(self, raw, query_record, owner, relation):
+        if query_record["source_id"]=="crossref":
+            title = self.printed_chapter_title(raw)
+            if title:
+                # This projection is for matching only. The stored occurrence retains
+                # the original volume-title, printed reference and registry DOI attribution.
+                raw = {**raw,"chapter-title":title}
+        return super().resolve(raw,query_record,owner,relation)
 
     @classmethod
     def metadata_files(cls, prefix):
@@ -255,7 +296,7 @@ def main():
     parser.add_argument("--stage", type=Path)
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--groups", type=int, default=12)
-    parser.add_argument("--hook", action="append", default=[], choices=("run13_gap_review","run13_version_reviews","run13_version_addendum","run13_version_endpoints","run13_insect_addendum","run13_affiliation_addendum"))
+    parser.add_argument("--hook", action="append", default=[], choices=("run13_gap_review","run13_version_reviews","run13_version_addendum","run13_version_endpoints","run13_insect_addendum","run13_affiliation_addendum","run13_chapter_review"))
     a = parser.parse_args()
     queue_count = read(STATE)["queue_count"]
     if not 0 <= a.start < a.end <= queue_count:
