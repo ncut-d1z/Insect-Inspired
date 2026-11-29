@@ -114,7 +114,7 @@ def freeze():
     versions=read(VERSIONS);gaps=read(GAPS)
     version_counts=Counter(versions["counts"])
     entity_abstract_counts=Counter({k:n for k,n in gaps["counts"].items() if k in {
-        "reviewed_abstracts","checked_bylines","checked_byline_positions","deposited_affiliation_strings",
+        "reviewed_abstracts","checked_bylines","checked_byline_positions","matched_author_order","conflicting_author_order","deposited_affiliation_strings",
         "deposited_grant_identifiers","new_confirmed_projects","new_eligible_assessments"}})
     side_reports=[(VERSIONS,versions),(GAPS,gaps)]
     require(VERSION_ADDENDUM.is_file()==("run13_version_addendum" in side),"Outstanding version supplement")
@@ -143,9 +143,11 @@ def freeze():
         side_reports.append((INSECT_ADDENDUM,extra))
     require(AFFILIATION_ADDENDUM.is_file()==("run13_affiliation_addendum" in side),"Outstanding publication affiliation supplement")
     entity_abstract_counts["new_publication_affiliations"]=0
+    entity_abstract_counts["unmapped_affiliation_strings"]=entity_abstract_counts["deposited_affiliation_strings"]
     if AFFILIATION_ADDENDUM.is_file():
         affiliations=read(AFFILIATION_ADDENDUM)
         entity_abstract_counts["new_publication_affiliations"]=affiliations["counts"]["new_publication_affiliations"]
+        entity_abstract_counts["unmapped_affiliation_strings"]=affiliations["counts"]["still_unmapped"]
         side_reports.append((AFFILIATION_ADDENDUM,affiliations))
     for p,d in side_reports:
         inputs[p.relative_to(ROOT).as_posix()]=digest(p);verify_inputs(d,inputs,historical,run["start_commit_sha"])
@@ -197,7 +199,7 @@ def narrative(study,cp,proofs):
 | --- | --- | --- |
 | P3 向后书目 | 已登记 {study['canonical_parents']:,} 篇母文献，其中 {study['with_entries']:,} 篇取得条目。共 {study['canonical_positions']:,} 个来源位置，已识别 {study['resolved_positions']:,} 个目标。含继承空项复核，本轮新增 {study['new_backward_works']:,} 篇规范文献及 {study['new_backward_edges']:,} 条去重引用边。 | 新队列有 {study['without_entries']:,} 篇无可归属条目，{study['unresolved_positions']:,} 个位置身份未定。原始队列余 {study['remaining_original_parents']:,} 篇。 |
 | P4 版本复核 | 逐项核对 {v['reviewed_items']} 件，支持具体原始版次 {v['original_version_supported']} 件。专项复查另增引文记录 {study['supplementary_new_edges']} 条。 | 本次逐项复核中 {v['still_open']} 件仍未定。向后检索又产生 {study['new_crossdate_tasks']} 条跨日期复核任务，版本队列计算余 {pending_versions:,} 件。 |
-| P5 研究主体 | 核对 {a['checked_bylines']} 篇的 {a['checked_byline_positions']} 个署名位置，取得 {a['deposited_affiliation_strings']} 条发表时机构字段及 {a['deposited_grant_identifiers']} 条登记资助编号。规范库新增发表时作者与机构关系 {a['new_publication_affiliations']} 条。 | 新确认的正式项目归属 {a['new_confirmed_projects']} 项。仅凭资助或署名字段无法确定的身份继续待查。 |
+| P5 研究主体 | 核对 {a['checked_bylines']} 篇的 {a['checked_byline_positions']} 个署名位置，{a['matched_author_order']} 篇的署名顺序一致。取得 {a['deposited_affiliation_strings']} 条机构字段、{a['deposited_grant_identifiers']} 条资助编号，新增发表时作者与机构关系 {a['new_publication_affiliations']} 条。 | {a['conflicting_author_order']} 篇署名顺序冲突，{a['unmapped_affiliation_strings']} 条机构字段待映射，新确认正式项目归属 {a['new_confirmed_projects']} 项。 |
 | P6 主题证据 | 复核 {a['reviewed_abstracts']} 篇摘要，新增达到门禁的判断 {a['new_eligible_assessments']} 项。 | 全库活动评估 {counts['assessments']} 项，已达标 {counts['eligible_claims']} 项，其他事项保留待核实。 |
 
 继承的 310 篇空书目均逐项核对。另查来源的母文献 {g['alternate_lookup_parents']} 篇，取得条目的母文献 {g['recovered_parents']} 篇，来源位置 {g['recovered_positions']} 个，仍无可归属条目的 {g['remaining_empty_parents']} 篇。
