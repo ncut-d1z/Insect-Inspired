@@ -22,13 +22,15 @@ GAPS=REPORTS/(RUN+"-gap-reviewed.json")
 INSECT_ADDENDUM=REPORTS/(RUN+"-insect-addendum.json")
 AFFILIATION_ADDENDUM=REPORTS/(RUN+"-affiliation-addendum.json")
 CHAPTER_REVIEW=REPORTS/(RUN+"-Wiltschko-chapter-identity.json")
+CHAPTER_REGRESSION=REPORTS/(RUN+"-chapter-regression.json")
+CHAPTER_CORRECTION=REPORTS/(RUN+"-chapter-correction-transaction.json")
 
 
 def verify_inputs(obj,inputs,historical,checkpoint_commit):
     for name,expected in obj.get("input_receipts",{}).items():
         if name.startswith("temp/partitions/") and name.endswith("/"+expected+".jsonl"):
             if name not in historical:
-                anchors=dict.fromkeys([checkpoint_commit,obj.get("before_commit")])
+                anchors=dict.fromkeys([checkpoint_commit,obj.get("before_commit"),obj.get("independently_read_commit")])
                 revision=next((r for r in anchors if r and git(ROOT,"ls-tree","--name-only",r,"--",name).strip()),None)
                 require(revision and sha256(git(ROOT,"cat-file","blob",revision+":"+name)).hexdigest()==expected,
                         "Historical source partition differs "+name)
@@ -71,6 +73,7 @@ def freeze():
     require(not ACCOUNT.exists() and not FRONTIER.exists(),"Inspect existing immutable freeze")
     run=read(STATE)
     require(run["status"]=="running","Run is not open")
+    require(CHAPTER_REGRESSION.is_file() and CHAPTER_CORRECTION.is_file(),"Register the identified chapter/container conflict before freezing")
     src=ROOT/run["source_frontier"]
     require(digest(src)==run["source_frontier_sha256"],"Saved frontier changed")
     original=read(src)["worklist"]
@@ -78,6 +81,7 @@ def freeze():
     batches={p.name:p for p in (REPORTS/(RUN+"-batches")).glob("*.json")}
     require(canonical.keys()==batches.keys() and canonical,"Outstanding or missing canonical parents")
     stats=Counter();sources=Counter();new=[];inputs={};historical={};empty=[];count=0;side={}
+    position_ids=set();new_edge_ids=set()
     for key in sorted(canonical):
         raw,tx=read(batches[key]),read(canonical[key])
         end=raw["next_index"]
@@ -93,6 +97,8 @@ def freeze():
             sources.update(registered["positions"]);stats["unresolved"]+=sum(registered["unresolved"].values())
             stats["new_main_edges"]+=registered["new_edges"]
         stats.update({"new_all_works":tx["added_counts"].get("works",0),"new_all_edges":tx["added_counts"].get("citation-edges",0)})
+        position_ids.update(tx["datasets"]["reference-occurrences"]["appended_ids"])
+        new_edge_ids.update(tx["datasets"]["citation-edges"]["appended_ids"])
         stats["new_version_tasks"]+=sum(i.startswith("T-R13-CITED-") for i in tx["datasets"]["tasks"]["appended_ids"])
         new.extend(tx["discovered_worklist"])
         for k,v in tx.get("side_reviews",{}).items():
@@ -156,10 +162,28 @@ def freeze():
         chapter_review=read(CHAPTER_REVIEW)
         chapters=chapter_review["counts"]
         side_reports.append((CHAPTER_REVIEW,chapter_review))
+    regression=read(CHAPTER_REGRESSION)
+    correction=read(CHAPTER_CORRECTION)
+    side_reports.extend(((CHAPTER_REGRESSION,regression),(CHAPTER_CORRECTION,correction)))
     for p,d in side_reports:
         inputs[p.relative_to(ROOT).as_posix()]=digest(p);verify_inputs(d,inputs,historical,run["start_commit_sha"])
     require({"run13_gap_review","run13_version_reviews"} <= set(side),"Evidence not yet registered in the canonical data")
     require(gaps["counts"]["reviewed_parents"]==310,"Incomplete inherited gap reconciliation")
+    require(len(position_ids)==sum(sources.values()),"Primary source position IDs are missing or duplicated")
+    resolved=unresolved=0
+    for position in matching_logical("reference-occurrences.jsonl",{"occurrence_id":position_ids}):
+        if position["cited_work_id"] is None:
+            unresolved+=1
+        else:
+            resolved+=1
+    require(resolved+unresolved==len(position_ids),"Published primary positions are missing")
+    affected_edges={r["id"] for r in correction["datasets"]["citation-edges"]["replacements"]}
+    require(affected_edges==set(correction["corrected_edge_ids"])<=new_edge_ids,
+            "Historical correction and newly registered edge identifiers differ")
+    unsupported_edges=sum(r["verification_status"]=="conflicting" for r in matching_logical(
+        "citation-edges.jsonl",{"edge_id":affected_edges}))
+    require(unsupported_edges==len(affected_edges) and unresolved-stats["unresolved"]==len(correction["corrected_occurrence_ids"]),
+            "Corrected citation evidence and final source counts differ")
     upcoming=[*original[count:],*new];upcoming.sort(key=lambda row:row["depth"])
     require(len({r["work_id"] for r in upcoming})==len({r["task_id"] for r in upcoming})==len(upcoming),"Duplicate or lost continuing task")
     next_id=upcoming[0]["work_id"]
@@ -180,23 +204,40 @@ def freeze():
                              historical_edge_id=review["normalized_parameters"]["historical_edge_id"],
                              evidence_report=ENDPOINTS.relative_to(ROOT).as_posix(),
                              status="requires_independent_discovery_evidence_before_reference_search")
+    hold,=regression["admission_review"]
+    wid=hold["work_id"]
+    owner,=(r for r in upcoming if r["work_id"]==wid)
+    require(owner["task_id"]==hold["reference_task_id"] and wid not in admissions,"Book admission or queue item differs")
+    paths=list(matching_logical("discovery-paths.jsonl",{"work_id":{wid}}))
+    task_ids={hold["identity_task_id"],hold["reference_task_id"]}
+    last={r["task_id"]:r for r in matching_logical("tasks.jsonl",{"task_id":task_ids})}
+    require({p["discovery_id"] for p in paths}=={hold["discovery_id"]} and all(not p["source_supported_relation"] for p in paths)
+            and hold["historical_edge_id"] in affected_edges and last.keys()==task_ids
+            and all(task["task_state"]=="needs_disambiguation" for task in last.values()),"Book admission correction lacks its evidence")
+    admissions[wid]={**hold,"work_key":owner["work_key"],"evidence_report":CHAPTER_REGRESSION.relative_to(ROOT).as_posix(),
+                     "status":"requires_independent_discovery_evidence_before_reference_search"}
     manual=[r for r in iter_logical("manual-reviews.jsonl") if r["run_id"]==RUN]
     require(len(manual)==len({r["review_id"] for r in manual}) and len(manual)<=run["budget"]["manual_review_items"],"Manual count differs")
     q={p.stem for p in OUT.glob("Q-RUN13-*.json")}
     require(q=={r["query_id"] for r in iter_logical("queries.jsonl") if r["checkpoint_id"]==CP},"Unregistered request")
     when=stamp();timing=source_timing()
     require(timing["requests"]<=run["budget"]["external_requests"],"Request budget exceeded")
+    held_new=sum(row["work_id"] in admissions for row in new)
     report=dict(run_id=RUN,observed_at_utc=when,source_frontier_sha256=run["source_frontier_sha256"],canonical_parents=count,visited=count,
                 with_entries=count-len(empty),without_entries=len(empty),positions=dict(positions=sum(sources.values()),**sources),
-                canonical_positions=sum(sources.values()),resolved_positions=sum(sources.values())-stats["unresolved"],unresolved_positions=stats["unresolved"],
-                new_backward_works=stats["new_all_works"],new_backward_edges=stats["new_main_edges"]+gaps["counts"]["recovered_edges"],
-                new_registry_edges=stats["new_all_edges"],primary_queue_new_edges=stats["new_main_edges"],
+                canonical_positions=sum(sources.values()),resolved_positions=resolved,unresolved_positions=unresolved,
+                positions_reopened_after_registration=unresolved-stats["unresolved"],new_edges_marked_conflicting=unsupported_edges,
+                new_works_with_pending_admission=held_new,new_supported_backward_works=stats["new_all_works"]-held_new,
+                new_backward_works=stats["new_all_works"],new_backward_edges=stats["new_main_edges"]+gaps["counts"]["recovered_edges"]-unsupported_edges,
+                new_registry_edges=stats["new_all_edges"],primary_queue_new_edge_records=stats["new_main_edges"],
+                primary_queue_new_edges=stats["new_main_edges"]-unsupported_edges,
                 supplementary_new_edges=stats["new_all_edges"]-stats["new_main_edges"]-gaps["counts"]["recovered_edges"],
                 new_crossdate_tasks=stats["new_version_tasks"],remaining_original_parents=len(original)-count,next_original_key=original[count]["work_key"],
                 next_frontier_count=len(upcoming),next_title=next_work["canonical_title"],next_doi=next_work.get("doi"),
                 original_bibliographies_verified_complete=0,no_visible_positions=empty,
                 scientific_reviews=dict(gaps=gaps["counts"],entities_and_abstracts=dict(entity_abstract_counts),versions=dict(version_counts),
-                                        reference_endpoint_corrections=corrections,book_and_chapter_identities=chapters),integration=side,source_timing=timing,
+                                        reference_endpoint_corrections=corrections,book_and_chapter_identities=chapters,
+                                        chapter_regression=regression["correction_counts"]),integration=side,source_timing=timing,
                 identity_lookup=dict(plans=len(plans),cached_or_canonical_count_within_plans=hits,complete_negative_receipts_reused=negatives,
                                      identifiers_to_lookup_within_plans=lookups,groups=groups),
                 manual_review_items=len(manual),canonical_input_hashes=inputs,historical_input_bindings=historical)
@@ -229,6 +270,8 @@ def narrative(study,cp,proofs):
 继承的 310 篇空书目均逐项核对。另查来源的母文献 {g['alternate_lookup_parents']} 篇，取得条目的母文献 {g['recovered_parents']} 篇，来源位置 {g['recovered_positions']} 个，仍无可归属条目的 {g['remaining_empty_parents']} 篇。
 
 Wiltschko 的参考文献第 32、33、77 项分别指向书章、整书和另一篇书章。第 32 项的书目末页为 256，出版登记末页为 254，差异保留待核。三项 DOI 的来源均为 Crossref 指派。[逐位置书目证据](RUN-0013-Wiltschko-chapter-identity.json)
+
+回查先前批次后，{study['positions_reopened_after_registration']} 个已登记位置恢复为待核，{study['new_edges_marked_conflicting']} 条新建边标为冲突。上表新增规范文献中，{study['new_works_with_pending_admission']} 条记录的发现路径仍须核实。续检队列保留原文献键、位置和准入复查工单。[先前批次的书章复查](RUN-0013-chapter-regression.json)
 
 本轮发现 {v.get('reference_endpoint_conflict_tasks_added',0)} 处引用目标冲突。校正所印文献的身份时，原始登记、历史位置和具体待刊稿版次的疑义仍可追溯。[引用目标复查](RUN-0013-version-endpoint-disposition.json) · [版本增补](RUN-0013-version-addendum.json)
 
