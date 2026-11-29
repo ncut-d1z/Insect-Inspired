@@ -8,7 +8,7 @@ from search_run11_bibliography import EPMC, OUT, ROOT, TEMP, chunks, compatible_
 CALIBRATION=TEMP/"reports/RUN-0012-reference-availability-calibration.json"
 
 
-def lookup(owners,prefix):
+def lookup(owners,prefix,requester=query):
     result={}
     for ix,group in enumerate(chunks(owners,"epmc",65,2000),1):
         kinds={}
@@ -27,7 +27,7 @@ def lookup(owners,prefix):
                 rows.append(dict(source_identifier=key,work_id=desired[key]["work_id"],parent_title=p.get("title"),
                                  has_references=p.get("hasReferences"),bib_date=p.get("firstPublicationDate")))
             return dict(records=rows,returned_count=len(rows),visible_total=len(rows),page_complete=True,missing_identifiers=sorted(desired.keys()-seen))
-        q=query(prefix+f"-{ix:02d}","europepmc",EPMC+"search",dict(query=expr,format="json",resultType="lite",pageSize=len(group)),
+        q=requester(prefix+f"-{ix:02d}","europepmc",EPMC+"search",dict(query=expr,format="json",resultType="lite",pageSize=len(group)),
                 owners_input(group),"Check the bibliographic index's reference-list availability flag for identified parents.",project)
         for r in q.get("records",[]):result[r["work_id"]]={**r,"query_id":q["query_id"]}
     return result

@@ -31,16 +31,16 @@ def label(start,end):
     return f"{start+1:05d}-{end:05d}"
 
 
-def rows(start,end):
-    state=read(STATE)
+def rows(start,end,*,state_path=STATE,reports=REPORTS,dataset_reader=iter_logical):
+    state=read(state_path)
     frontier=ROOT/state["source_frontier"]
     if digest(frontier)!=state["source_frontier_sha256"]:raise ValueError("Source frontier changed")
     owners=read(frontier)["worklist"][start:end]
     wanted={o["work_id"] for o in owners}
     if len(owners)!=end-start or len(wanted)!=len(owners):raise ValueError("Ambiguous input positions")
-    titles={w["work_id"]:[w["canonical_title"],*w["title_variants"]] for w in iter_logical("works.jsonl") if w["work_id"] in wanted}
+    titles={w["work_id"]:[w["canonical_title"],*w["title_variants"]] for w in dataset_reader("works.jsonl") if w["work_id"] in wanted}
     attempts=defaultdict(set);paths=set();inputs=set();data=[]
-    for path in sorted(REPORTS.glob("*.json")):
+    for path in sorted(reports.glob("*.json")):
         lo,hi=map(int,path.stem.split("-"))
         if lo>end or hi<=start:continue
         report=read(path);inputs.add(path)
@@ -65,17 +65,17 @@ def rows(start,end):
     return data,inputs,paths
 
 
-def plan(start,end):
-    PLANS.mkdir(exist_ok=True)
-    p=PLANS/(label(start,end)+".json")
+def plan(start,end,*,state_path=STATE,reports=REPORTS,plans=PLANS,run_id=RUN,checkpoint=CP,canonical=CurrentCanonical,dataset_reader=iter_logical):
+    plans.mkdir(exist_ok=True)
+    p=plans/(label(start,end)+".json")
     if p.exists():return
-    data,inputs,_=rows(start,end)
+    data,inputs,_=rows(start,end,state_path=state_path,reports=reports,dataset_reader=dataset_reader)
     existing=set()
     for dataset in ("works","versions","aliases"):
-        for r in iter_logical(dataset+".jsonl"):
+        for r in dataset_reader(dataset+".jsonl"):
             if r.get("verification_status") not in ("conflicting","rejected"):existing.update(identifiers(r))
-    for prefix in CurrentCanonical.metadata_prefixes:
-        for path in OUT.glob(prefix+"*.json"):
+    for prefix in canonical.metadata_prefixes:
+        for path in canonical.metadata_files(prefix):
             q=read(path)
             if q.get("status")=="success":
                 for r in q.get("records",[]):existing.update(x for x in (r.get("doi"),r.get("epmc"),r.get("openalex")) if x)
@@ -105,20 +105,20 @@ def plan(start,end):
         namespaces[provider]+=len(ids)
     per_source=[[g for g in batches if g["provider"]==provider] for provider in sorted(namespaces)]
     batches=[g for wave in zip_longest(*per_source) for g in wave if g is not None]
-    write(p,dict(run_id=RUN,checkpoint_id=CP,starting_index=start,next_index=end,created_at_utc=stamp(),cached_or_canonical_identifier_count=len(previous),
+    write(p,dict(run_id=run_id,checkpoint_id=checkpoint,starting_index=start,next_index=end,created_at_utc=stamp(),cached_or_canonical_identifier_count=len(previous),
              ids_to_lookup=dict(namespaces),input_receipts={x.relative_to(ROOT).as_posix():digest(x) for x in inputs},groups=batches))
     print("Identity plan",p.name,"cached",len(previous),"new identifiers",dict(namespaces),"groups",len(groups),flush=True)
 
 
-def hydrate(start,end,offset,limit):
-    p=PLANS/(label(start,end)+".json")
+def hydrate(start,end,offset,limit,*,plans=PLANS,run_id=RUN,requester=query):
+    p=plans/(label(start,end)+".json")
     groups=read(p)["groups"][offset:offset+limit]
-    control=private_directory(RUN)
+    control=private_directory(run_id)
     def worker(provider):
         results=Counter()
         for g in (g for g in groups if g["provider"]==provider):
             if deferred(provider,control):break
-            q=request_identities(g["ids"],provider,g["owners"],query)
+            q=request_identities(g["ids"],provider,g["owners"],requester)
             results[q["status"]]+=1
         return provider,dict(results)
     with ThreadPoolExecutor(max_workers=3) as pool:

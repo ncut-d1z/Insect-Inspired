@@ -282,11 +282,21 @@ def stage_dataset(stage, name, lines, old_manifest, new_manifest):
     return {'bytes': sum(c['bytes'] for c in chunks), 'sha256': digest.hexdigest(), 'records': total}
 
 
-def publish(repo, stage, deletions, expected_head, guards):
+def require_clean_inputs(repo, paths=None):
+    """Permit parallel, disjoint research outputs only when all protected inputs remain clean."""
+    if paths is None:
+        require(not git(repo, "status", "--porcelain", "--untracked-files=all").strip(),
+                "Worktree changed during staging; nothing published")
+        return
+    for start in range(0, len(paths), 64):
+        require(not git(repo, "status", "--porcelain", "--untracked-files=all", "--", *paths[start:start+64]).strip(),
+                "A protected canonical input or output has changed")
+
+
+def publish(repo, stage, deletions, expected_head, guards, clean_paths=None):
     """Replace staged files with rollback copies; commit/synchronization is external."""
     require(git(repo, 'rev-parse', 'HEAD').decode().strip() == expected_head, 'HEAD changed during preview/staging')
-    require(not git(repo, 'status', '--porcelain', '--untracked-files=all').strip(),
-            'Worktree changed during staging; nothing published')
+    require_clean_inputs(repo, clean_paths)
     for path, binding in guards.items():
         require(info((repo / path).read_bytes()) == binding, 'Input changed during staging: ' + path)
     staged = {str(p.relative_to(stage / 'files')): p for p in (stage / 'files').rglob('*') if p.is_file()}

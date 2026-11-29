@@ -7,7 +7,7 @@ import re
 import subprocess
 
 from advance_review_deadlines import transaction_directory
-from escalate_unknown_run7 import CAP, IDS, encoded, git, info, parts_for, publish, require, sha
+from escalate_unknown_run7 import CAP, IDS, encoded, git, info, parts_for, publish, require, require_clean_inputs, sha
 import gates
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -95,9 +95,21 @@ def stage_rows(stage, name, changes, additions, old_manifest, new_manifest, guar
     return dict(logical_records=count,logical_sha256=combined.hexdigest(),replacements=seen_changes,appended_ids=list(added_ids))
 
 
-def apply_batch(changes,adds,report,report_path,extra_outputs=None):
+def apply_batch(changes,adds,report,report_path,extra_outputs=None,*,allow_parallel_files=False):
     from copy import deepcopy
-    require(not (ROOT/report_path).exists() and not git(ROOT,"status","--porcelain").strip(),"Commit inputs or locate the existing receipt")
+    require(not (ROOT/report_path).exists(),"Locate the existing transaction receipt")
+    clean_paths = None
+    if allow_parallel_files:
+        inputs = sorted(report.get("input_receipts", {}))
+        for i in range(0, len(inputs), 64):
+            git(ROOT,"ls-files","--error-unmatch","--",*inputs[i:i+64])
+        clean_paths = ["temp/partitions", ":(top,glob)temp/*.jsonl", "temp/schema.json",
+                       "temp/snapshots/scope.json", report_path, *inputs, *(extra_outputs or {})]
+        if report.get("run_id"):
+            clean_paths.append("temp/runs/"+report["run_id"]+".json")
+        if report.get("source_frontier"):
+            clean_paths.append(report["source_frontier"])
+    require_clean_inputs(ROOT,clean_paths)
     head=git(ROOT,"rev-parse","HEAD").decode().strip()
     old=read("temp/partitions/manifest.json"); new=deepcopy(old)
     guards={"temp/partitions/manifest.json":info((BASE/"partitions/manifest.json").read_bytes())}
@@ -123,7 +135,7 @@ def apply_batch(changes,adds,report,report_path,extra_outputs=None):
         before={p["path"] for d in old["datasets"].values() for p in d["parts"]}
         after={p["path"] for d in new["datasets"].values() for p in d["parts"]}
         relative=[p.relative_to(stage/"files").as_posix() for p in (stage/"files").rglob("*") if p.is_file()]
-        publish(ROOT,stage,{"temp/"+n for n in before-after if n.startswith("partitions/")},head,guards)
+        publish(ROOT,stage,{"temp/"+n for n in before-after if n.startswith("partitions/")},head,guards,clean_paths=clean_paths)
         if os.name=="nt":
             for name in relative:
                 p=(ROOT/name).resolve()

@@ -80,6 +80,10 @@ class Canonical(Batch):
     credit_discovery=True
     metadata_prefixes=("Q-RUN10-ID-","Q-RUN11-ID-")
 
+    @classmethod
+    def metadata_files(cls, prefix):
+        return sorted(OUT.glob(prefix+"*.json"))
+
     def __init__(self,data,inputs,qpaths):
         owners={o["work_id"] for o,*_ in data}
         self.adds=defaultdict(dict);self.changes=defaultdict(dict);self.now=stamp()
@@ -144,7 +148,7 @@ class Canonical(Batch):
                     d,e,t,y,a=fields(raw,q["source_id"])
                     if t and y:title_years.add((norm(t),y))
         for prefix in self.metadata_prefixes:
-            for path in sorted(OUT.glob(prefix+"*.json")):
+            for path in self.metadata_files(prefix):
                 q=read(path)
                 if q["status"]!="success":continue
                 for r in q.get("records",[]):
