@@ -15,6 +15,7 @@ def collect(frozen, run_id=RUN):
     run = read(TEMP / "runs" / (run_id+".json"))
     use_run11 = run_id == "RUN-0011"
     use_run12 = run_id == "RUN-0012"
+    continuing = "source_accounting" in run and "source_frontier" in run
     checkpoint = run.get("target_checkpoint_id") or CP
     parent_file = TEMP / "snapshots/checkpoints" / (run.get("recovered_checkpoint_id",run["start_checkpoint_id"])+".json")
     parent = {k:v for k,v in read(parent_file).items() if k in {"counts","coverage"}}
@@ -104,7 +105,7 @@ def collect(frozen, run_id=RUN):
     for a in rows("aliases"):
         if a.get("historical_key"):retired[a["historical_key"]].add(a["target_id"])
     require(all(not (retired[keys[w]]-{w}) for w in discovered),"New Work occupies another Work's historical key")
-    if use_run12:
+    if continuing:
         source_report=read(ROOT/run["source_accounting"])
         original=read(ROOT/run["source_frontier"])["worklist"]
         require(source_report["with_entries"]+source_report["without_entries"]==source_report["visited"]<=len(original) and
@@ -136,8 +137,8 @@ def collect(frozen, run_id=RUN):
         **{("delta_from_recovered_cp13" if use_run12 else "delta_from_cp12" if use_run11 else "delta_from_cp11"):delta},
         source_requests=dict(by_source=dict(Counter(o["source_id"] for o in observations)),by_status=dict(Counter(o["status"] for o in observations))),
         backward_queue=dict(path=run["next_backward_frontier"],work_count=len(frontier)),
-        version_review=read(ROOT/run["version_review_file"] if use_run12 else TEMP/"reports"/(run_id+"-cited-versions.json"))["counts"],
-        abstract_review=read(ROOT/run["abstract_review_file"] if use_run12 else TEMP/"reports"/(run_id+"-abstract-affiliation-review.json"))["counts"],
+        version_review=read(ROOT/run["version_review_file"] if continuing else TEMP/"reports"/(run_id+"-cited-versions.json"))["counts"],
+        abstract_review=read(ROOT/run["abstract_review_file"] if continuing else TEMP/"reports"/(run_id+"-abstract-affiliation-review.json"))["counts"],
         reading_policy={"allowed_materials":run["read_scope"]},synchronization={"status_at_freeze":"pending_post_commit_readback"})
     if use_run11:
         require({w["work_id"] for w in frontier}==set(discovered),"Discovered Work IDs must all have a continuing reference task")
@@ -154,11 +155,12 @@ def collect(frozen, run_id=RUN):
                 "insect_odometry_abstracts":extra["reviewed_abstracts"]}
         coverage["cp12_deposited_version_recheck"]=scientific["cp12_xml"]
         coverage["publication_funding_review"]=scientific["publication_funding"]
+    if continuing:
         inherited={r["work_id"] for r in original[source_report["visited"]:]}
         require(inherited.isdisjoint(discovered) and {r["work_id"] for r in frontier}==inherited|set(discovered),"Saved frontier lost or duplicated a continuing Work")
         coverage["parent_reference_search"]={k:source_report[k] for k in ("visited","with_entries","without_entries","positions","original_bibliographies_verified_complete")}
     # All entity, deadline and task-type checks are finished. Reuse the current rows for the checkpoint.
-    if use_run12:
+    if continuing:
         for task in latest.values():
             for field in ("task_id","entity_id","unknown_since_utc","deadline_at_utc","overdue","priority"):
                 del task[field]

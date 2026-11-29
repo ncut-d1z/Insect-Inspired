@@ -71,16 +71,16 @@ def prepare(out):
     print("Candidate",len(files),"files",len(restored["task_cursor_state"]),"task cursors",flush=True)
 
 
-def exports(out):
+def exports(out, *, checkpoint=CP, candidate_file=CANDIDATE):
     require(not out.exists() and not out.is_relative_to(ROOT),"Use a new independent export directory")
     out.mkdir(parents=True)
-    candidate=read(ROOT/CANDIDATE);subject=digest(ROOT/CANDIDATE)
-    require(candidate["status"]=="invalid" and candidate["checkpoint_id"]==CP and candidate["validation_results"]["state"]=="pending","Different candidate")
+    candidate=read(ROOT/candidate_file);subject=digest(ROOT/candidate_file)
+    require(candidate["status"]=="invalid" and candidate["checkpoint_id"]==checkpoint and candidate["validation_results"]["state"]=="pending","Different candidate")
     first=out/"first";second=out/"independent"
-    a=generate(first,CP)
+    a=generate(first,checkpoint)
     require(all(0<v["bytes"]<100*1024**2 for v in a.values()),"Oversize ordinary Git file")
-    put(out/"first-files.json",encode(dict(status="first_generation",checkpoint_id=CP,candidate_sha256=subject,artifacts=a))+b"\n")
-    b=generate(second,CP)
+    put(out/"first-files.json",encode(dict(status="first_generation",checkpoint_id=checkpoint,candidate_sha256=subject,artifacts=a))+b"\n")
+    b=generate(second,checkpoint)
     require(a==b,"Independent deterministic exports differ")
     for name in ("research_entities.json","citation_graph.json"):
         path=Path("temp/exports")/name
@@ -88,14 +88,14 @@ def exports(out):
     counts=read(first/"export-validation.json")["counts"];registered=candidate["counts"]
     require(counts["bibtex_entries"]==counts["graph_nodes"]==registered["canonical_works"] and counts["graph_edges"]==registered["citation_edges"]
        and counts["unresolved_pointers"]==registered["unresolved_occurrences"] and counts["active_assessments"]==registered["assessments"]
-       and digest(ROOT/CANDIDATE)==subject,"Export registry mismatch")
-    proof=dict(status="passed",checkpoint_id=CP,candidate_sha256=subject,checked_at_utc=stamp(),counts=counts,artifact_count=len(a),artifacts=a)
+       and digest(ROOT/candidate_file)==subject,"Export registry mismatch")
+    proof=dict(status="passed",checkpoint_id=checkpoint,candidate_sha256=subject,checked_at_utc=stamp(),counts=counts,artifact_count=len(a),artifacts=a)
     put(out/"determinism.json",encode(proof)+b"\n")
     print("Independent deterministic export files",len(a),flush=True)
 
 
-def delivery(action,src,kind,n):
-    inventory,blocks=groups(src,kind,CP)
+def delivery(action,src,kind,n, *, checkpoint=CP):
+    inventory,blocks=groups(src,kind,checkpoint)
     if action=="plan":
         active=[]
         for number,block in enumerate(blocks):

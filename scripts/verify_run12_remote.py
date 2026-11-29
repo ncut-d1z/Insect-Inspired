@@ -14,22 +14,22 @@ from run12_reference_search import CP, RUN
 from search_run11_bibliography import stamp
 
 
-def verify(repo,ref,scratch,out,determinism):
+def verify(repo,ref,scratch,out,determinism, *, snapshot_path=CANDIDATE, post_path=POST, checkpoint_id=CP, run_id=RUN):
     require(git(repo,"rev-parse","--is-bare-repository").strip()==b"true" and not (repo/"objects/info/alternates").exists(),"Independent object store required")
     requested=git(repo,"rev-parse","--verify",ref+"^{commit}").decode().strip()
-    snapshot=CANDIDATE.as_posix()
+    snapshot=snapshot_path.as_posix()
     with blobs(repo) as get:
         commit=requested
-        if git(repo,"ls-tree","--name-only",commit,"--",POST).strip():
-            post=json.loads(get(commit,POST))
+        if git(repo,"ls-tree","--name-only",commit,"--",post_path).strip():
+            post=json.loads(get(commit,post_path))
             commit=post["commit"]
             git(repo,"merge-base","--is-ancestor",commit,requested)
             changed=set(git(repo,"diff","--name-only","--no-renames",commit,requested).decode().splitlines())
-            require(post["status"]=="passed" and post["checkpoint_sha256"]==sha(get(commit,snapshot)) and changed=={POST},"Post-push receipt mismatch")
+            require(post["status"]=="passed" and post["checkpoint_sha256"]==sha(get(commit,snapshot)) and changed=={post_path},"Post-push receipt mismatch")
         tree=git(repo,"rev-parse",commit+"^{tree}").decode().strip()
         if requested!=commit:require(tree==post["tree"],"Sealed tree differs")
         paths=set(git(repo,"ls-tree","--name-only","-r","-z",commit).decode().split("\0"))-{""}
-        run=json.loads(get(commit,"temp/runs/"+RUN+".json"))
+        run=json.loads(get(commit,"temp/runs/"+run_id+".json"))
         checkpoint=json.loads(get(commit,snapshot))
         baseline=run["start_commit_sha"]
         git(repo,"merge-base","--is-ancestor",baseline,commit)
@@ -42,13 +42,13 @@ def verify(repo,ref,scratch,out,determinism):
         require(not git(repo,"diff","--name-only","--no-renames","--diff-filter=DM",baseline,commit,"--",*earlier),"Prior evidence changed")
         binding=checkpoint["artifact_hashes"];total=0
         if binding or checkpoint["status"]=="valid":
-            require(set(binding)==paths-{snapshot,POST},"Sealed file set differs")
+            require(set(binding)==paths-{snapshot,post_path},"Sealed file set differs")
             for filename,h in binding.items():
                 data=get(commit,filename)
                 require(sha(data)==h,"Remote artifact hash differs: "+filename)
                 total+=len(data)
         proof=json.loads(determinism.read_bytes())
-        require(proof["status"]=="passed" and proof["checkpoint_id"]==CP,"Unexpected export QA")
+        require(proof["status"]=="passed" and proof["checkpoint_id"]==checkpoint_id,"Unexpected export QA")
         if binding:
             state=checkpoint["validation_results"]
             checked=state["audited_candidate_commit"]
@@ -56,12 +56,12 @@ def verify(repo,ref,scratch,out,determinism):
             previous=get(checked,snapshot);candidate=json.loads(previous)
             require(state["audited_candidate_sha256"]==sha(previous)==proof["candidate_sha256"] and candidate["validation_results"]["state"]=="pending"
               and candidate["task_collections_sha256"]==checkpoint["task_collections_sha256"] and candidate["counts"]==checkpoint["counts"]
-              and sha(determinism.read_bytes())==binding["temp/validation/cp14-determinism.json"],"Validated candidate differs from sealed data")
+              and sha(determinism.read_bytes())==binding["temp/validation/cp"+str(int(checkpoint_id.rsplit("-",1)[1]))+"-determinism.json"],"Validated candidate differs from sealed data")
         else:require(sha(get(commit,snapshot))==proof["candidate_sha256"] and checkpoint["validation_results"]["state"]=="pending","Unexpected candidate")
         for filename,info in proof["artifacts"].items():
             data=get(commit,filename)
             require(info==dict(bytes=len(data),sha256=sha(data)),"Remote export differs: "+filename)
-        with TemporaryDirectory(prefix="cp14-readback-",dir=scratch) as folder:
+        with TemporaryDirectory(prefix="checkpoint-readback-",dir=scratch) as folder:
             root=Path(folder)
             def copy(name):
                 require(name in paths,"Missing remote object: "+name)
