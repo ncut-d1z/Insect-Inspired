@@ -1,5 +1,6 @@
 """Bind CP15 checkpoint files to the verified CP14 parent and frozen RUN13 evidence."""
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timedelta, timezone
 import gc
 from pathlib import Path
@@ -43,10 +44,13 @@ def prepare(out):
     parent = read(TEMP/"snapshots/checkpoints/CP-0014.json")
     require(parent["status"]=="valid" and run["start_checkpoint_id"]==parent["checkpoint_id"],"Different CP14 parent")
     revision = head()
-    history = history_audit(revision,STATE)
-    require(history["historical_rows_lost"]==0 and history["parent_checkpoint_sha256"]==run["start_sync_gate"]["checkpoint_sha256"],"Historical records differ")
     when = stamp()
-    counts,coverage,cursors,opened = collect(when,RUN)
+    # Both readers bind to the same frozen inputs. Keep the large cursor set in this process.
+    with ProcessPoolExecutor(max_workers=1) as workers:
+        historical_scan = workers.submit(history_audit,revision,STATE)
+        counts,coverage,cursors,opened = collect(when,RUN)
+        history = historical_scan.result()
+    require(history["historical_rows_lost"]==0 and history["parent_checkpoint_sha256"]==run["start_sync_gate"]["checkpoint_sha256"],"Historical records differ")
     study = read(ROOT/run["source_accounting"])
     coverage["recursive_cursor"] = {k:study[k] for k in ("canonical_parents","remaining_original_parents","next_original_key","without_entries","new_backward_works")}
     coverage["recursive_cursor"]["continuing_tasks"] = study["next_frontier_count"]
