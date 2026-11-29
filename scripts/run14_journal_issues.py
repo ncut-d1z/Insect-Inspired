@@ -100,8 +100,21 @@ def prepare():
 def register(ledger):
     report = read(REPORT)
     rows = [i for i in report["items"] if i["structured_citation"]]
-    tasks = {i["task_id"] for i in rows}
-    ledger.latest.update({t["task_id"]:t for t in matching_logical("tasks.jsonl", {"task_id":tasks})})
+    tasks = {i["task_id"]:i for i in rows}
+    baseline = {}
+    for event in matching_logical("tasks.jsonl", {"task_id":set(tasks)}):
+        tid = event["task_id"]
+        seq = tasks[tid]["prior_event"]
+        if event["event_sequence"] == seq:
+            baseline[tid] = event
+        if event["event_sequence"] > seq:
+            previous = ledger.latest[tid]
+            stable = ("entity_id","task_type","task_state","cursor","normalized_parameters","unknown_since_utc",
+                      "deadline_at_utc","failure_reason","review_condition","dependency_ids")
+            require(event["checkpoint_id"] == CP and event["event_sequence"] == previous["event_sequence"] + 1 and
+                    all(event.get(k) == previous.get(k) for k in stable) and set(previous["query_ids"]) <= set(event["query_ids"])
+                    and event["attempt_count"] >= previous["attempt_count"], "Inspect intervening task decision " + tid)
+        ledger.latest[tid] = event
     target_ids = {i["cited_work_id"] for i in rows}
     versions = defaultdict(list)
     for v in iter_logical("versions.jsonl"):
@@ -110,7 +123,7 @@ def register(ledger):
     for i in rows:
         tid = i["task_id"]
         old = ledger.latest[tid]
-        require(old["event_sequence"] == i["prior_event"] and old["task_state"] == "needs_disambiguation", "Original version ticket changed " + tid)
+        require(tid in baseline and old["task_state"] == "needs_disambiguation", "Original version ticket changed " + tid)
         wid = i["cited_work_id"]
         issue = f"({i['issue']})" if i["issue"] else ""
         label = f"{i['journal']} {i['year']}, {i['volume']}{issue}, {i['pages']}"
