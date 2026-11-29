@@ -88,6 +88,12 @@ def verify(repo,ref,scratch,out,determinism, *, snapshot_path=CANDIDATE, post_pa
         frontier=json.loads(get(commit,run["next_backward_frontier"]))
         require(frontier["continuing_task_count"]==len(frontier["worklist"])==checkpoint["coverage"]["backward_queue"]["work_count"]
                 and frontier["canonical_parents"]==checkpoint["coverage"]["recursive_cursor"]["canonical_parents"],"Recursive queue differs")
+        if run_id=="RUN-0013":
+            queue_tasks={r["work_id"]:r["task_id"] for r in frontier["worklist"]}
+            for wid,review in frontier["admission_reviews"].items():
+                require(queue_tasks[wid]==review["reference_task_id"] and review["identity_task_id"] in restored["task_cursor_state"]
+                        and review["version_task_id"] in restored["task_cursor_state"] and review["evidence_report"] in paths,
+                        "Admission review disconnected from the saved queue")
         result=dict(status="passed",verified_at_utc=stamp(),verified_remote="https://github.com/ncut-d1z/Insect-Inspired.git",branch="main",
             method="Independent native Git fetch, SHA-256 for each sealed artifact, all task cursors and two logical JSON reconstructions.",
             commit=commit,tree=tree,checked_requested_commit=requested,checkpoint_sha256=sha(get(commit,snapshot)),checkpoint_status=checkpoint["status"],

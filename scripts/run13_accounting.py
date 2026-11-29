@@ -158,6 +158,21 @@ def freeze():
     next_id=upcoming[0]["work_id"]
     next_work,=matching_logical("works.jsonl",{"work_id":{next_id}})
     require(next_work["work_key"]==upcoming[0]["work_key"],"Next canonical Work differs from saved cursor")
+    admissions={}
+    if corrections.get("discovery_paths_pending_independent_support"):
+        case,=(r for r in read(VERSION_ADDENDUM)["items"] if r["status"]=="journal_book_endpoint_conflict")
+        wid=case["cited_work_id"]
+        owner,=(r for r in upcoming if r["work_id"]==wid)
+        paths=list(matching_logical("discovery-paths.jsonl",{"work_id":{wid}}))
+        ticket="T-R13-IDENT-SMOLENSKY-92"
+        review=max(matching_logical("tasks.jsonl",{"task_id":{ticket}}),key=lambda r:r["event_sequence"])
+        require(paths and not any(p["source_supported_relation"] for p in paths) and review["task_state"]=="needs_disambiguation"
+                and review["normalized_parameters"]["indexed_work_id"]==wid,"Changed admission decision for cited book chapter")
+        admissions[wid]=dict(work_key=owner["work_key"],reference_task_id=owner["task_id"],identity_task_id=ticket,
+                             version_task_id=case["task_id"],discovery_ids=[p["discovery_id"] for p in paths],
+                             historical_edge_id=review["normalized_parameters"]["historical_edge_id"],
+                             evidence_report=ENDPOINTS.relative_to(ROOT).as_posix(),
+                             status="requires_independent_discovery_evidence_before_reference_search")
     manual=[r for r in iter_logical("manual-reviews.jsonl") if r["run_id"]==RUN]
     require(len(manual)==len({r["review_id"] for r in manual}) and len(manual)<=run["budget"]["manual_review_items"],"Manual count differs")
     q={p.stem for p in OUT.glob("Q-RUN13-*.json")}
@@ -179,7 +194,8 @@ def freeze():
                 manual_review_items=len(manual),canonical_input_hashes=inputs,historical_input_bindings=historical)
     frontier=dict(run_id=RUN,scope_id=run["scope_id"],checkpoint_id=CP,source_frontier=run["source_frontier"],source_frontier_sha256=run["source_frontier_sha256"],
                   canonical_parents=count,canonical_positions=report["canonical_positions"],remaining_original_parents=len(original)-count,
-                  next_original_parent=report["next_original_key"],continuing_task_count=len(upcoming),by_depth=dict(Counter(w["depth"] for w in upcoming)),worklist=upcoming)
+                  next_original_parent=report["next_original_key"],continuing_task_count=len(upcoming),by_depth=dict(Counter(w["depth"] for w in upcoming)),
+                  admission_reviews=admissions,worklist=upcoming)
     run.update(status="checkpoint_preparation",checkpoint_commit=run["start_commit_sha"],paid_spend=0,external_requests_used=timing["requests"],
                manual_review_items_used=len(manual),source_accounting=ACCOUNT.relative_to(ROOT).as_posix(),next_backward_frontier=FRONTIER.relative_to(ROOT).as_posix(),
                version_review_file=VERSIONS.relative_to(ROOT).as_posix(),abstract_review_file=GAPS.relative_to(ROOT).as_posix(),canonical_watermark_at_utc=when)
