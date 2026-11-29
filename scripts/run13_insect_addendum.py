@@ -9,7 +9,7 @@ from run13_gap_insect_source import FRONTIER
 from run13_gap_review import checked_name
 from run13_gap_search import CP, RUN
 from search_run11_bibliography import OUT, ROOT, SCOPE, TEMP, digest, read, stamp, write
-from storage import iter_logical
+from storage import iter_logical, matching_logical
 
 REPORT=TEMP/"reports/RUN-0013-insect-addendum.json"
 BASELINE=TEMP/"reports/RUN-0012-insect-odometry-reviews.json"
@@ -80,25 +80,25 @@ def prepare():
     print(counts,flush=True)
 
 
-def register(ledger):
+def register(ledger, *, report_path=REPORT, primary=PRIMARY, run_id=RUN, id_prefix="R13"):
     from integrate_run10_references import source
-    report=read(REPORT);label=REPORT.relative_to(ROOT).as_posix()
+    report=read(report_path);label=report_path.relative_to(ROOT).as_posix()
     for rel,h in report["input_receipts"].items():
         p=ROOT/rel
         if digest(p)!=h:raise ValueError("Insect review input changed "+rel)
         ledger.input_paths.add(p)
-    ledger.input_paths.add(REPORT)
+    ledger.input_paths.add(report_path)
     target={r["work_id"]:r for r in report["items"]}
     works={w["work_id"]:w for w in iter_logical("works.jsonl") if w["work_id"] in target}
     dims=("authors","affiliations_projects","abstract","assessment")
     tids={"T-"+dim+"-"+wid for wid in target for dim in dims}
-    for t in iter_logical("tasks.jsonl"):
-        if t["task_id"] in tids:ledger.latest[t["task_id"]]=t
-    q=read(OUT/(PRIMARY+".json"))
+    for t in matching_logical("tasks.jsonl", {"task_id":tids}):
+        ledger.latest[t["task_id"]]=t
+    q=read(OUT/(primary+".json"))
     for wid,r in target.items():
         old=works[wid];cur=ledger.changes["works"].get(wid,(old,old))[1];w=deepcopy(cur)
         if w["abstract_items"]:raise ValueError("Abstract Work changed "+wid)
-        note=r["review"];rid="MR-R13-INSECT-"+token(wid)
+        note=r["review"];rid="MR-"+id_prefix+"-INSECT-"+token(wid)
         for dim in dims:
             tid="T-"+dim+"-"+wid
             if tid not in ledger.latest:raise ValueError("Inherited task missing "+tid)
@@ -114,7 +114,7 @@ def register(ledger):
                 if not r["publication_affiliations"]:continue
                 reason="保留署名机构书目字符串，正式机构及项目身份继续核验。"
                 if state in ("pending","restricted","retryable_error"):state="partial"
-            event=ledger.task(tid,wid,dim,reason,state,r["query_ids"] if dim=="abstract" else [PRIMARY])
+            event=ledger.task(tid,wid,dim,reason,state,r["query_ids"] if dim=="abstract" else [primary])
             event["supporting_record_ids"].append(rid)
             event["normalized_parameters"].update(insect_vision_addendum=label,publication_pmid=r["pmid"])
             w["dimension_status"][dim]=state
@@ -125,7 +125,7 @@ def register(ledger):
                 date=report["reviewed_at_utc"][:10],source_language="en",verification_status="source_supported"))
             w.update(abstract_status="chinese_summary_from_abstract",abstract_source=src)
         if w!=cur:ledger.modify("works",old,w);ledger.works[wid]=w
-        ledger.add("manual-reviews",dict(review_id=rid,run_id=RUN,review_type="insect_published_abstract_and_byline" if note else "insect_bibliographic_metadata",
+        ledger.add("manual-reviews",dict(review_id=rid,run_id=run_id,review_type="insect_published_abstract_and_byline" if note else "insect_bibliographic_metadata",
             entity_id=wid,reviewer="Codex 昆虫视觉书目复核",recorded_at_utc=report["reviewed_at_utc"],artifact=label,notes=r["remaining"]))
     return report["counts"]
 
