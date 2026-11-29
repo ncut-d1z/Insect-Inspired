@@ -253,16 +253,16 @@ class ReviewLedger(Ledger):
     version_report = REPORT
 
 
-def register(canonical):
-    report = read(REPORT)
+def register(canonical, *, report_path=REPORT, ledger_type=ReviewLedger):
+    report = read(report_path)
     for filename, expected in report["input_receipts"].items():
         path = ROOT / filename
         if digest(path) != expected:
             raise ValueError("Version source changed " + filename)
         canonical.input_paths.add(path)
-    canonical.input_paths.add(REPORT)
+    canonical.input_paths.add(report_path)
     ids = {item["task_id"] for item in report["items"]}
-    ledger = ReviewLedger(ids, set())
+    ledger = ledger_type(ids, set())
     if set(ledger.latest) != ids or any(t["task_state"] == "verified_complete" for t in ledger.latest.values()):
         raise ValueError("Prior task state changed")
     ledger.cited(report)
