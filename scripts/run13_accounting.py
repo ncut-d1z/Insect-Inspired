@@ -17,6 +17,7 @@ ACCOUNT=REPORTS/(RUN+"-reference-accounting.json")
 FRONTIER=REPORTS/(RUN+"-next-frontier.json")
 VERSIONS=REPORTS/(RUN+"-version-reviews.json")
 VERSION_ADDENDUM=REPORTS/(RUN+"-version-addendum.json")
+ENDPOINTS=REPORTS/(RUN+"-version-endpoint-disposition.json")
 GAPS=REPORTS/(RUN+"-gap-reviewed.json")
 INSECT_ADDENDUM=REPORTS/(RUN+"-insect-addendum.json")
 AFFILIATION_ADDENDUM=REPORTS/(RUN+"-affiliation-addendum.json")
@@ -125,6 +126,12 @@ def freeze():
                 and base_ids.isdisjoint(extra_ids),"Duplicate or missing version review")
         version_counts.update(extra["counts"])
         side_reports.append((VERSION_ADDENDUM,extra))
+    require(ENDPOINTS.is_file()==("run13_version_endpoints" in side),"Outstanding correction of reference endpoints")
+    corrections={}
+    if ENDPOINTS.is_file():
+        endpoints=read(ENDPOINTS)
+        corrections=endpoints["counts"]
+        side_reports.append((ENDPOINTS,endpoints))
     require(INSECT_ADDENDUM.is_file()==("run13_insect_addendum" in side),"Outstanding insect abstract supplement")
     if INSECT_ADDENDUM.is_file():
         extra=read(INSECT_ADDENDUM)
@@ -164,7 +171,7 @@ def freeze():
                 new_crossdate_tasks=stats["new_version_tasks"],remaining_original_parents=len(original)-count,next_original_key=original[count]["work_key"],
                 next_frontier_count=len(upcoming),next_title=next_work["canonical_title"],next_doi=next_work.get("doi"),
                 original_bibliographies_verified_complete=0,no_visible_positions=empty,
-                scientific_reviews=dict(gaps=gaps["counts"],entities_and_abstracts=dict(entity_abstract_counts),versions=dict(version_counts)),integration=side,source_timing=timing,
+                scientific_reviews=dict(gaps=gaps["counts"],entities_and_abstracts=dict(entity_abstract_counts),versions=dict(version_counts),reference_endpoint_corrections=corrections),integration=side,source_timing=timing,
                 identity_lookup=dict(plans=len(plans),cached_or_canonical_count_within_plans=hits,complete_negative_receipts_reused=negatives,
                                      identifiers_to_lookup_within_plans=lookups,groups=groups),
                 manual_review_items=len(manual),canonical_input_hashes=inputs,historical_input_bindings=historical)
@@ -194,6 +201,10 @@ def narrative(study,cp,proofs):
 | P6 主题证据 | 复核 {a['reviewed_abstracts']} 篇摘要，新增达到门禁的判断 {a['new_eligible_assessments']} 项。 | 全库活动评估 {counts['assessments']} 项，已达标 {counts['eligible_claims']} 项，其他事项保留待核实。 |
 
 继承的 310 篇空书目均逐项核对。另查来源的母文献 {g['alternate_lookup_parents']} 篇，取得条目的母文献 {g['recovered_parents']} 篇，来源位置 {g['recovered_positions']} 个，仍无可归属条目的 {g['remaining_empty_parents']} 篇。
+
+本轮发现 {v.get('reference_endpoint_conflict_tasks_added',0)} 处引用目标冲突。校正所印文献的身份时，原始登记、历史位置和具体待刊稿版次的疑义仍可追溯。[引用目标复查](RUN-0013-version-endpoint-disposition.json) · [版本增补](RUN-0013-version-addendum.json)
+
+昆虫专题的两份摘要分别涉及偏振罗盘与里程计，以及蜜蜂抵达或离开食源时取得的视觉信息。另有一篇范围知觉文献缺少可归属摘要，其发表时署名仍有可核对的书目来源。[昆虫专题资料](RUN-0013-insect-addendum.json) · [发表时机构证据](RUN-0013-affiliation-addendum.json)
 
 ## 维护与同步
 
