@@ -10,6 +10,7 @@ from run14_recursive import CP, PLANS, REPORTS, RUN, STATE, TRANSACTIONS
 from run14_supplement import REPORT as GAPS, ROUTES
 from run14_focal_review import REPORT as FOCAL
 from run14_version_review import REPORT as VERSIONS
+from run14_journal_issues import REPORT as ISSUES
 from search_run11_bibliography import OUT, ROOT, SCOPE, TEMP, digest, read, stamp
 from storage import iter_logical, matching_logical
 
@@ -55,6 +56,17 @@ def freeze():
     require(side and side["gaps"]==read(GAPS)["counts"] and side["versions"]==read(VERSIONS)["counts"] and side["entities_and_abstracts"]==read(FOCAL)["counts"],
             "Supplementary evidence is not bound to the canonical store")
     require(side["other_doi_routes"]["counts"]==read(ROUTES)["counts"],"Unregistered alternate bibliography routes")
+    journal = read(ISSUES)
+    require(side["journal_issues"] == journal["counts"], "Unregistered cited journal issue review")
+    old_cases = {i["task_id"] for i in read(VERSIONS)["items"]}
+    require(old_cases.isdisjoint(i["task_id"] for i in journal["items"]), "Version tickets counted twice")
+    joint = dict(side["versions"])
+    joint["preprint_versions_supported"] = joint["original_version_supported"]
+    joint["original_version_supported"] += journal["counts"]["cited_publications_supported"]
+    joint["reviewed_items"] += journal["counts"]["manual_reviews"]
+    joint["manual_reviews"] += journal["counts"]["manual_reviews"]
+    joint["still_open_after_manual"] = joint["reviewed_items"] - joint["original_version_supported"]
+    side["versions"] = joint
     route=side["other_doi_routes"]["counts"]
     side["gaps"]={**side["gaps"],"additional_catalogue_routes":route["parents"],
                   "recovered_parents":side["gaps"]["recovered_parents"]+route["recovered_parents"],
@@ -67,7 +79,7 @@ def freeze():
             "Recovered and primary source counters differ from the canonical transactions")
     reused=sum(indexed.values())+recovered-appended_positions
     require(reused>=0,"More new occurrences than observed positions")
-    for path in (GAPS,ROUTES,VERSIONS,FOCAL):
+    for path in (GAPS,ROUTES,VERSIONS,ISSUES,FOCAL):
         obj=read(path);verify_inputs(obj,inputs,historical,state["start_commit_sha"]);inputs[path.relative_to(ROOT).as_posix()]=digest(path)
     upcoming=[*original[visited:],*new];upcoming.sort(key=lambda o:o["depth"])
     require(len({o["work_id"] for o in upcoming})==len({o["task_id"] for o in upcoming})==len(upcoming),"Duplicated recursive parent")
@@ -125,7 +137,7 @@ def narrative(study,cp,proofs):
 | 阶段 | 本轮登记 | 剩余缺口 |
 | --- | --- | --- |
 | P3 | 主队列 {s['visited']:,} 篇中有 {s['with_entries']:,} 篇取得条目。{s['canonical_positions']:,} 个来源位置中有 {s['resolved_positions']:,} 个已识别。连同历史空书目补查，新增 {s['new_backward_works']:,} 篇去重文献和 {s['new_backward_edges']:,} 条引文边。 | 主队列 {s['unresolved_positions']:,} 个位置待辨认，{s['without_entries']} 篇仍无条目。原 CP15 队列余 {s['remaining_original_parents']:,} 篇。 |
-| P4 | 对照历史工单及引文原串筛查 {v['inherited_tickets']:,} 件。复核两处显式版次，确认 Rubin 等的 bioRxiv v1。另核对 {v['chronology_cases']} 件的出版时间记录，{v['chronology_with_matched_metadata']} 件有题名一致的目录记录。 | 旧工单余 {v['inherited_tickets']-v['original_version_supported']:,} 件，本轮新增 {s['new_crossdate_tasks']} 件，共 {s['unresolved_versions']:,} 件。Cheong 等首版施引目录仍待核实。 |
+| P4 | 对照历史工单及引文原串筛查 {v['inherited_tickets']:,} 件。确认 Rubin 等的 bioRxiv v1。核对 {v['chronology_cases']} 件的出版时间记录，其中 {v['chronology_with_matched_metadata']} 件有题名一致的目录记录。以所引题名、署名、期刊、年卷页确认 {science['journal_issues']['cited_publications_supported']} 条原始期刊发表记录，其中 {science['journal_issues']['with_indexed_issue_number']} 条还有期号。 | 旧工单余 {v['inherited_tickets']-v['original_version_supported']:,} 件，本轮新增 {s['new_crossdate_tasks']} 件，共 {s['unresolved_versions']:,} 件。Cheong 等首版施引目录仍待核实。 |
 | P5 | 对照两种书目来源核对 {f['checked_bylines']} 篇的 {f['checked_byline_positions']} 个署名位置，{f['matched_author_order']} 篇顺序相符。取得 {f['deposited_affiliation_strings']} 条发表机构字段及 {f['identified_grant_strings']} 条含编号的资助字段。 | 资助号的不同写法及作者项目角色仍须核实。正式项目新增 {f['new_confirmed_projects']} 项。 |
 | P6 | 按摘要逐篇登记 {f['reviewed_abstracts']} 份中文摘要及其证据边界。 | 新增达标判断 {f['new_eligible_assessments']} 项。全库 {c['assessments']} 项活动评估中 {gates['eligible']} 项达标，{gates['fully_resolved']} 项完全解决。 |
 
@@ -157,7 +169,7 @@ def narrative(study,cp,proofs):
         report+=f"| [{name}](../exports/{file}) | {description} | {artifacts[name]['sha256']} |\n"
     report+=f"\n文件拒收 {c['rejected_upload_events']} 次，级联 {c['cascade_events']} 次。绝对尺度判断 {gates['absolute_scale_claims']} 项，其中 {gates['absolute_scale_eligible']} 项达标、{gates['absolute_scale_insufficient']} 项证据不足。科学拒收代码计数包括 "+ "、".join(f"{k} {n}" for k,n in gates["rejection_codes"].items())+"。\n"
     report+=f"\n下一篇为《{s['next_title']}》，书目键为 {s['next_original_key']}。含新发现文献，继续检索队列有 {s['next_frontier_count']:,} 项。两项既有准入疑义随队列保留。\n\n"
-    return report+"[来源与规范计数](RUN-0014-reference-accounting.json) · [空书目复查](RUN-0014-gap-reviewed.json) · [版本证据](RUN-0014-version-reviews.json) · [昆虫视觉摘要与署名](RUN-0014-focal-reviews.json) · [续检队列](RUN-0014-next-frontier.json)\n"
+    return report+"[来源与规范计数](RUN-0014-reference-accounting.json) · [空书目复查](RUN-0014-gap-reviewed.json) · [版本证据](RUN-0014-version-reviews.json) · [所引期刊卷页](RUN-0014-cited-journal-issues.json) · [昆虫视觉摘要与署名](RUN-0014-focal-reviews.json) · [续检队列](RUN-0014-next-frontier.json)\n"
 
 
 if __name__=="__main__":

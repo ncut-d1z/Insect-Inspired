@@ -120,8 +120,10 @@ def integrate(start, end, repository, powershell):
     def verified(name):
         return subprocess.check_output(["git","-C",str(repository),"ls-tree","--name-only","refs/verification/run14","--",name]).strip()
     import run14_supplement
+    import run14_journal_issues
     attach = "gaps" not in seen and verified(supplement_report)
     attach_routes = "other_doi_routes" not in seen and verified(run14_supplement.ROUTES.relative_to(ROOT).as_posix())
+    attach_issues = "journal_issues" not in seen and verified(run14_journal_issues.REPORT.relative_to(ROOT).as_posix())
     def bind_supplement(linked,lookups):
         inputs.update(linked)
         sources.update(lookups)
@@ -135,6 +137,15 @@ def integrate(start, end, repository, powershell):
     if attach_routes:
         routes, linked, lookups = run14_supplement.route_inputs()
         bind_supplement(linked,lookups)
+    if attach_issues:
+        issue_report = read(run14_journal_issues.REPORT)
+        linked = {run14_journal_issues.REPORT}
+        for name, expected in issue_report["input_receipts"].items():
+            path = ROOT / name
+            if digest(path) != expected:
+                raise ValueError("Journal issue evidence changed: " + name)
+            linked.add(path)
+        bind_supplement(linked, set())
     ledger = Canonical(data + supplements + routes, inputs, sources)
     coverage = ledger.register(data)
     if attach:
@@ -142,6 +153,8 @@ def integrate(start, end, repository, powershell):
         side = run14_supplement.register(ledger,extra)
     if attach_routes:
         side["other_doi_routes"]=run14_supplement.register_routes(ledger,ledger.register(routes))
+    if attach_issues:
+        side["journal_issues"] = run14_journal_issues.register(ledger)
     ledger.account(sources)
     additions = {k: list(v.values()) for k, v in ledger.adds.items() if v}
     record = dict(run_id=RUN, scope_id=SCOPE, checkpoint_id=CP, starting_index=start, next_index=end,
