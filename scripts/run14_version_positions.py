@@ -12,6 +12,7 @@ from run14_recursive import CP, RUN, STATE
 from search_run11_bibliography import OUT, ROOT, SCOPE, TEMP, digest, read, stamp, write
 
 REPORT = TEMP / "reports" / (RUN + "-version-positions.json")
+EVENTS = TEMP / "reports" / (RUN + "-version-position-events.json")
 
 
 def select(dataset, include):
@@ -108,12 +109,24 @@ def main():
             label = "editorial_stage_only"
         else:
             label = "no_explicit_revision_in_checked_occurrence"
-        items.append(dict(task_id=tid, prior_event=t.get("event_index") or t.get("event_seq"),
+        items.append(dict(task_id=tid, prior_event=t["event_sequence"],
                           cp15_task_state=t["task_state"], occurrence_evidence=obs,
                           historical_deposit_query=prev.get("deposit_query"), screen=label,
                           version_status="awaiting_specific_manifestation"))
     counts = Counter(x["screen"] for x in items)
     positions = {o["occurrence_id"]: o for row in items for o in row["occurrence_evidence"]}
+    if REPORT.exists():
+        previous=read(REPORT)
+        if previous["input_receipts"]!=hashes or len(items)!=len(previous["items"]):
+            raise ValueError("Original version screen inputs or membership changed")
+        for old,fresh in zip(previous["items"],items,strict=True):
+            if {k:v for k,v in old.items() if k!="prior_event"} != {k:v for k,v in fresh.items() if k!="prior_event"}:
+                raise ValueError("Original screened occurrence changed: "+old["task_id"])
+        write(EVENTS,dict(run_id=RUN,checkpoint_id=CP,scope_id=SCOPE,checked_at_utc=stamp(),
+                          input_receipts={REPORT.relative_to(ROOT).as_posix():digest(REPORT)},
+                          event_sequence_at_cp15={i["task_id"]:i["prior_event"] for i in items}))
+        print("Bound original, immutable version-screen rows to CP15 event sequences",len(items),flush=True)
+        return
     write(REPORT, dict(run_id=RUN, checkpoint_id=CP, scope_id=SCOPE, screened_at_utc=stamp(),
                        cp15_commit=state["start_commit_sha"], input_receipts=hashes, items=items,
                        counts=dict(ticket_count=len(items), distinct_occurrences=len(positions),
