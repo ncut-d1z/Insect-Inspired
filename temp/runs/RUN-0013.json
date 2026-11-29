@@ -1,0 +1,54 @@
+{
+  "run_id": "RUN-0013",
+  "scope_id": "SCOPE-0001",
+  "status": "running",
+  "closure": false,
+  "started_at_utc": "2026-11-29T00:28:48Z",
+  "authorization": "Continue P3–P6 from CP14 with 128-parent batches and concurrent evidence review.",
+  "start_checkpoint_id": "CP-0014",
+  "target_checkpoint_id": "CP-0015",
+  "start_commit_sha": "92dcde2e62fc9391b88f40b1ed3266681c70282d",
+  "start_tree": "a6813ed49057469c420272342e5287d212b4fdef",
+  "remote_data_commit": "c696445965f6d6b76531950d903ff15e30c5fdac",
+  "start_sync_receipt": "temp/validation/cp14-post-push.json",
+  "start_sync_gate": {
+    "checkpoint_sha256": "bfb76e553dec96a77931bd008123738955ec5d0591de74d29c1d98b6e4668c18",
+    "recovered_data_commit": "c696445965f6d6b76531950d903ff15e30c5fdac"
+  },
+  "source_frontier": "temp/reports/RUN-0012-next-frontier.json",
+  "source_frontier_sha256": "42f6a3efcacb35fce724fd6f3896890d93a0d1b24d984ce57e68aabf2bc73c8d",
+  "queue_count": 80957,
+  "first_key": "TempWR11c9dcfcbbeaf4c3a9cbea",
+  "parents_per_batch": 128,
+  "research_cutoff_at_utc": "2026-11-26T05:24:08Z",
+  "budget": {
+    "external_requests": 2000,
+    "manual_review_items": 200,
+    "paid_spend": 0,
+    "wall_clock_hours": 6
+  },
+  "source_limits": {
+    "crossref_list_requests_per_second": 1,
+    "crossref_lookup_requests_per_second": 1,
+    "per_provider_concurrency": 1,
+    "response_timeout_seconds": 25,
+    "retry_policy": "Retry-After if provided; otherwise bounded backoff 2/5/15 seconds, then retryable_error. Do not repeat exhausted daily quota in this run."
+  },
+  "read_scope": [
+    "bibliographic_metadata",
+    "abstracts",
+    "reference_lists"
+  ],
+  "initial_deadline_check": {
+    "field_states": {
+      "unknown": 446060,
+      "unknown_review_required": 65391
+    },
+    "next_deadline_utc": "2026-11-29T03:35:35Z",
+    "open_tasks": 511106,
+    "overdue_open_tasks": 65046,
+    "unupgraded_overdue_tasks": 0
+  },
+  "inherited_empty_bibliographies": 310,
+  "inherited_version_questions": 1229
+}
