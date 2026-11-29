@@ -171,12 +171,12 @@ def active_synchronization():
         raise RuntimeError("Earlier native Git synchronization requires recovery")
 
 
-def install_stage(stage, start, end):
+def install_stage(stage, start, end, *, run_id=RUN, state_path=STATE, transactions=TRANSACTIONS):
     stage = stage.resolve(strict=True)
     if stage.is_symlink() or stage.parent != ROOT.parent.resolve() or not stage.name.startswith("insect-deadlines-"):
         raise ValueError("Unexpected canonical staging directory")
-    data = read(stage / "run13-install.json")
-    report_name = (TRANSACTIONS / (label(start,end) + ".json")).relative_to(ROOT).as_posix()
+    data = read(stage / f"run{int(run_id[4:])}-install.json")
+    report_name = (transactions / (label(start,end) + ".json")).relative_to(ROOT).as_posix()
     if data["report"] != report_name:
         raise ValueError("Staging coordinates differ")
     head = subprocess.check_output(["git","rev-parse","HEAD"], cwd=ROOT, text=True).strip()
@@ -184,7 +184,7 @@ def install_stage(stage, start, end):
     # Source/code commits may advance main while this worker builds its private files.
     # Every canonical partition and top-level input must still match the generation it read.
     generation = ["temp/partitions",":(top,glob)temp/*.jsonl", "temp/schema.json","temp/snapshots/scope.json",
-                  STATE.relative_to(ROOT).as_posix(),TRANSACTIONS.relative_to(ROOT).as_posix()]
+                  state_path.relative_to(ROOT).as_posix(),transactions.relative_to(ROOT).as_posix()]
     subprocess.run(["git","diff","--quiet",data["baseline"],head,"--",*generation], cwd=ROOT, check=True)
     for name, expected in data["outputs"].items():
         path = stage / "files" / name
@@ -196,14 +196,16 @@ def install_stage(stage, start, end):
     install_files(stage, set(data["deleted"]), head, data["guards"], data["protected"], list(data["outputs"]))
 
 
-def publish_stage(start, end, baseline, verified_repository, powershell, stage, deleted, _head, guards, protected, relative):
-    active_synchronization()
-    report_name = (TRANSACTIONS / (label(start,end) + ".json")).relative_to(ROOT).as_posix()
+def publish_stage(start, end, baseline, verified_repository, powershell, stage, deleted, _head, guards, protected, relative,
+                  *, run_id=RUN, transactions=TRANSACTIONS):
+    if (private_directory(run_id).parent / (run_id + "-sync-halt")).exists():
+        raise RuntimeError("Earlier native Git synchronization requires recovery")
+    report_name = (transactions / (label(start,end) + ".json")).relative_to(ROOT).as_posix()
     inputs = dict(report=report_name,baseline=baseline,deleted=sorted(deleted),guards=guards,protected=protected,
                   outputs={name:digest(stage/"files"/name) for name in relative})
-    (stage / "run13-install.json").write_text(json.dumps(inputs), encoding="utf8")
+    (stage / f"run{int(run_id[4:])}-install.json").write_text(json.dumps(inputs), encoding="utf8")
     subprocess.run([str(powershell),"-NoProfile","-NonInteractive","-File",str(ROOT / "scripts/Publish-Run13CanonicalStage.ps1"),
-                    "-Stage",str(stage),"-Start",str(start),"-End",str(end),"-VerificationRepository",str(verified_repository)],
+                    "-Stage",str(stage),"-Start",str(start),"-End",str(end),"-VerificationRepository",str(verified_repository),"-RunId",run_id],
                    cwd=ROOT, check=True)
 
 

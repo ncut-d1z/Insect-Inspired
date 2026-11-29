@@ -9,10 +9,11 @@ from pathlib import Path
 
 from escalate_unknown_run7 import parts_for
 from history_run10 import blobs
-from run10_reference_records import doi
+from run10_reference_records import doi, token
+from run11_source_limits import private_directory
 from run12_canonical import hydrate, label, plan, rows
-from run12_reference_search import run
-from run13_p3 import Canonical as PreviousCanonical
+from run12_reference_search import deferred, run
+from run13_p3 import Canonical as PreviousCanonical, install_stage, publish_stage
 from run9_metadata_transaction import apply_batch
 from search_run11_bibliography import OUT, ROOT, SCOPE, TEMP, digest, read, request
 
@@ -83,12 +84,24 @@ def saved_negative_lookups():
     return cache
 
 
-def integrate(start, end):
+def integrate(start, end, repository, powershell):
+    baseline = subprocess.check_output(["git","rev-parse","HEAD"], cwd=ROOT, text=True).strip()
     data, inputs, sources = rows(start, end, state_path=STATE, reports=REPORTS)
     plan_path = PLANS / (label(start, end) + ".json")
     planned = read(plan_path)
     inputs.add(plan_path)
     sources.update(committed("Q-RUN14-ID-" + label(start, end) + "-"))
+    names = {p.stem for p in sources}
+    source_codes = {"crossref":"CR", "openalex":"OA", "europepmc":"EP"}
+    for group in planned["groups"]:
+        provider = group["provider"]
+        first = "-".join(("Q-RUN14-ID", label(start,end), source_codes[provider], token(*group["ids"]), "A1"))
+        if first not in names and not deferred(provider, private_directory(RUN)):
+            raise ValueError("Missing identity query " + first)
+    with blobs(repository) as get:
+        for p in inputs | sources:
+            if hashlib.sha256(get("refs/verification/run14", p.relative_to(ROOT).as_posix())).hexdigest() != digest(p):
+                raise ValueError("GitHub readback differs: " + p.name)
     for name, expected in planned.get("input_receipts", {}).items():
         path = ROOT / name
         if digest(path) != expected:
@@ -109,16 +122,21 @@ def integrate(start, end):
                   added_counts={k: len(v) for k, v in additions.items()},
                   input_receipts={p.relative_to(ROOT).as_posix(): digest(p) for p in ledger.input_paths},
                   side_reviews={})
-    apply_batch(ledger.changes, additions, record, report.relative_to(ROOT).as_posix(), allow_parallel_files=True)
+    publish = partial(publish_stage, start, end, baseline, repository, powershell, run_id=RUN, transactions=TRANSACTIONS)
+    apply_batch(ledger.changes, additions, record, report.relative_to(ROOT).as_posix(),
+                allow_parallel_files=True, stage_publisher=publish)
     print(label(start, end), record["added_counts"], flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("source", "plan", "hydrate", "integrate"))
+    parser.add_argument("action", choices=("source", "plan", "hydrate", "integrate", "install"))
     parser.add_argument("start", type=int)
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--groups", type=int, default=12)
+    parser.add_argument("--stage", type=Path)
+    parser.add_argument("--verified-repository", type=Path)
+    parser.add_argument("--powershell", type=Path)
     args = parser.parse_args()
     state = read(STATE)
     start = args.start
@@ -137,8 +155,12 @@ def main():
     elif args.action == "hydrate":
         hydrate(start, end, args.offset, args.groups, plans=PLANS, run_id=RUN,
                 requester=partial(query, cohort=label(start, end)))
+    elif args.action == "install" and args.stage:
+        install_stage(args.stage, start, end, run_id=RUN, state_path=STATE, transactions=TRANSACTIONS)
+    elif args.action == "integrate" and args.verified_repository and args.powershell:
+        integrate(start, end, args.verified_repository, args.powershell)
     else:
-        integrate(start, end)
+        parser.error("Specify the staging directory for install or native Git repository and PowerShell for integrate")
 
 
 if __name__ == "__main__":
