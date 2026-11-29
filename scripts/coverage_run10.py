@@ -159,6 +159,8 @@ def collect(frozen, run_id=RUN):
         inherited={r["work_id"] for r in original[source_report["visited"]:]}
         require(inherited.isdisjoint(discovered) and {r["work_id"] for r in frontier}==inherited|set(discovered),"Saved frontier lost or duplicated a continuing Work")
         coverage["parent_reference_search"]={k:source_report[k] for k in ("visited","with_entries","without_entries","positions","original_bibliographies_verified_complete")}
+        if run_id=="RUN-0013":
+            coverage["version_review"]=source_report["scientific_reviews"]["versions"]
     # All entity, deadline and task-type checks are finished. Reuse the current rows for the checkpoint.
     if continuing:
         for task in latest.values():

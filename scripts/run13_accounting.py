@@ -15,6 +15,7 @@ STATE=TEMP/"runs"/(RUN+".json")
 ACCOUNT=REPORTS/(RUN+"-reference-accounting.json")
 FRONTIER=REPORTS/(RUN+"-next-frontier.json")
 VERSIONS=REPORTS/(RUN+"-version-reviews.json")
+VERSION_ADDENDUM=REPORTS/(RUN+"-version-addendum.json")
 GAPS=REPORTS/(RUN+"-gap-reviewed.json")
 
 
@@ -97,7 +98,18 @@ def freeze():
         groups += len(plan["groups"])
     require(cursor==count,"Identity plans do not cover every registered parent")
     versions=read(VERSIONS);gaps=read(GAPS)
-    for p,d in ((VERSIONS,versions),(GAPS,gaps)):
+    version_counts=Counter(versions["counts"])
+    side_reports=[(VERSIONS,versions),(GAPS,gaps)]
+    require(VERSION_ADDENDUM.is_file()==("run13_version_addendum" in side),"Outstanding version supplement")
+    if VERSION_ADDENDUM.is_file():
+        extra=read(VERSION_ADDENDUM)
+        base_ids={item["task_id"] for item in versions["items"]}
+        extra_ids={item["task_id"] for item in extra["items"]}
+        require(len(base_ids)==versions["counts"]["reviewed_items"] and len(extra_ids)==extra["counts"]["reviewed_items"]
+                and base_ids.isdisjoint(extra_ids),"Duplicate or missing version review")
+        version_counts.update(extra["counts"])
+        side_reports.append((VERSION_ADDENDUM,extra))
+    for p,d in side_reports:
         inputs[p.relative_to(ROOT).as_posix()]=digest(p);verify_inputs(d,inputs)
     require({"run13_gap_review","run13_version_reviews"} <= set(side),"Evidence not yet registered in the canonical data")
     require(gaps["counts"]["reviewed_parents"]==310,"Incomplete inherited gap reconciliation")
@@ -115,7 +127,7 @@ def freeze():
                 new_backward_works=stats["new_all_works"],new_backward_edges=stats["new_all_edges"],primary_queue_new_edges=stats["new_main_edges"],
                 new_crossdate_tasks=stats["new_version_tasks"],remaining_original_parents=len(original)-count,next_original_key=original[count]["work_key"],
                 next_frontier_count=len(upcoming),original_bibliographies_verified_complete=0,no_visible_positions=empty,
-                scientific_reviews=dict(gaps=gaps["counts"],versions=versions["counts"]),integration=side,source_timing=timing,
+                scientific_reviews=dict(gaps=gaps["counts"],versions=dict(version_counts)),integration=side,source_timing=timing,
                 identity_lookup=dict(plans=len(plans),cached_or_canonical_count_within_plans=hits,identifiers_to_lookup_within_plans=lookups,groups=groups),
                 manual_review_items=len(manual),canonical_input_hashes=inputs)
     frontier=dict(run_id=RUN,scope_id=run["scope_id"],checkpoint_id=CP,source_frontier=run["source_frontier"],source_frontier_sha256=run["source_frontier_sha256"],
