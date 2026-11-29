@@ -10,6 +10,7 @@ from run13_version_screen import CP, RUN, SCREEN
 from search_run11_bibliography import OUT, ROOT, SCOPE, TEMP, digest, read, stamp, write
 
 REPORT = TEMP / "reports/RUN-0013-version-addendum.json"
+ready_for_canonical = True
 NOTES = {
     "da72c86e":"待刊题名使用 slowly and rapidly adapting，登载题名使用 SAI and RA，并保留扫描图案属性的副题。三位作者、期刊可交叉定位，书目未提供稿件版次。",
     "b39d71fb":"待刊条目注明 Foley、Primary distance perception、书名与三位编者。正规书章登记为 1978 年，181–213 页，书目没有稿本版号。",
@@ -128,7 +129,8 @@ def register(canonical):
         p = ROOT / name
         if digest(p) != expected:
             raise ValueError("Additional source changed " + name)
-        canonical.input_paths.add(p)
+        if not name.startswith("temp/partitions/"):
+            canonical.input_paths.add(p)
     canonical.input_paths.add(REPORT)
     ids = {r["task_id"] for r in report["items"]}
     ledger = AddendumLedger(ids, set())
@@ -157,7 +159,8 @@ def register(canonical):
             if key in canonical.adds[dataset]:
                 raise ValueError("Overlapping version addendum " + key)
             canonical.add(dataset, row)
-    return report["counts"]
+    from run13_version_endpoints import register as register_endpoints
+    return {**report["counts"], **register_endpoints(canonical)}
 
 
 if __name__ == "__main__":
