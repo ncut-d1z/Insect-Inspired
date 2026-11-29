@@ -132,6 +132,18 @@ def prepare(repo, ref, regression_proof):
     print(digest(REPORT),REPORT,flush=True)
 
 
+def matching_unindexed(dataset, field, value):
+    # Both identifiers here contain literal ASCII in historical JSON transport.
+    needle = value.encode("ascii")
+    for filename in logical_paths(dataset + ".jsonl"):
+        with filename.open("rb") as handle:
+            for line in handle:
+                if needle in line:
+                    row = json.loads(line)
+                    if row.get(field) == value:
+                        yield row
+
+
 def register(canonical):
     report = read(REPORT)
     for name, fingerprint in report["input_receipts"].items():
@@ -157,11 +169,11 @@ def register(canonical):
     if (occ["cited_work_id"] is None and occ["verification_status"]=="conflicting" and edge["verification_status"]=="conflicting"
             and not edge["occurrence_ids"] and not membership["source_supported_relation"] and book["discovery_path"]==membership["steps"]
             and active["task_state"]=="needs_disambiguation" and identity and identity["task_state"]=="needs_disambiguation"):
-        repeated = canonical.adds["manual-reviews"].get(MANUAL) or next(matching_logical("manual-reviews.jsonl",{"review_id":{MANUAL}}),None)
+        repeated = canonical.adds["manual-reviews"].get(MANUAL) or next(matching_unindexed("manual-reviews","review_id",MANUAL),None)
         if not repeated:
             raise ValueError("Missing historical manual correction")
         return dict(already_registered=True,reviewed_items=0, additional_external_requests=0, version_ticket_decisions=0)
-    other_edges = [r for r in matching_logical("citation-edges.jsonl",{"cited_key":{BOOK_KEY}})
+    other_edges = [r for r in matching_unindexed("citation-edges","cited_key",BOOK_KEY)
                    if r["edge_id"]!=EDGE and r["verification_status"] in ("source_supported","verified")]
     alternate = [r for r in matching_logical("discovery-paths.jsonl",{"work_id":{BOOK}})
                  if r["discovery_id"]!=DISC and r["source_supported_relation"]]
