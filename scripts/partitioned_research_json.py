@@ -2,6 +2,7 @@
 from collections import Counter
 import argparse
 import hashlib
+from itertools import islice
 import json
 from pathlib import Path, PurePosixPath
 from tempfile import NamedTemporaryFile
@@ -125,6 +126,51 @@ def records(idx,folder,name):
     if total!=desc["records"]:raise ValueError("Collection total differs")
 
 
+class CollectionSchema:
+    """Validate independent array items in bounded groups with the complete registry."""
+
+    def __init__(self, schema, validator, prefix, keys):
+        if set(schema) != {'type', 'properties', 'required', 'additionalProperties'} or any(
+                set(schema['properties'][key]) != {'type', 'items'} or
+                schema['properties'][key]['type'] != 'array' for key in keys):
+            raise ValueError('Unsupported aggregate constraints on the partitioned research view')
+        if prefix.keys() & keys.keys():
+            raise ValueError('A collection also appears as scalar metadata')
+        self.validator = validator
+        self.template = {**prefix, **{key: [] for key in keys}}
+        self.validator.validate(self.template)
+
+    def rows(self, collection, values):
+        iterator = iter(values)
+        while batch := list(islice(iterator, 256)):
+            self.validator.validate({**self.template, collection: batch})
+            yield from batch
+
+
+class CheckedCollection:
+    """Reopen verified, immutable parts on each pass instead of retaining a whole view."""
+
+    def __init__(self, index, folder, name):
+        self.index, self.folder, self.name = index, folder, name
+
+    def __iter__(self):
+        return records(self.index, self.folder, self.name)
+
+    def __len__(self):
+        return self.index['collections'][self.name]['records']
+
+
+def checked_view(entry, schema, validator, keys):
+    index, folder = metadata(entry)
+    if folder is None:
+        return None
+    if set(index['collections']) != set(keys):
+        raise ValueError('Research view collections differ from the expected schema')
+    checked = CollectionSchema(schema, validator, index['metadata'], keys)
+    reconstruction_info(entry, check_rows=checked.rows)
+    return {**index['metadata'], **{k: CheckedCollection(index, folder, k) for k in keys}}
+
+
 def load_view(entry):
     idx,folder=metadata(entry)
     if folder is None:return idx
@@ -153,7 +199,7 @@ def view_files(entry):
     return [*active,*(bound_path(folder,p["path"]) for c in idx["collections"].values() for p in c["parts"])]
 
 
-def reconstruction_info(entry, output=None):
+def reconstruction_info(entry, output=None, *, check_rows=None):
     """Verify the complete logical byte stream and optionally write it to a new file."""
     index, folder = metadata(entry)
     if folder is None:
@@ -173,7 +219,10 @@ def reconstruction_info(entry, output=None):
                 yield encode(index["metadata"][key])
             else:
                 yield b"["
-                for i, row in enumerate(records(index, folder, key)):
+                collection = records(index, folder, key)
+                if check_rows is not None:
+                    collection = check_rows(key, collection)
+                for i, row in enumerate(collection):
                     if i:
                         yield b","
                     yield encode(row)

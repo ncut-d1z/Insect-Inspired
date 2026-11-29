@@ -21,7 +21,6 @@ import sys
 from jsonschema import Draft202012Validator, FormatChecker
 from storage import iter_logical
 from audit_run import MATRIX_HEADER, IMPLICATION_HEADER
-from partitioned_research_json import ENTITY_KEYS, GRAPH_KEYS, write_view, view_files
 
 ROOT = Path(__file__).resolve().parents[1]
 FIELD_ORDER = ('author editor title year month journal booktitle series edition volume number pages eid publisher school '
@@ -181,33 +180,38 @@ def weaker_status(*statuses):
     return min(known, key=lambda s: order[s]) if known else 'unverified'
 
 
+def work_authorships(w, confidence):
+    for i, a in enumerate(w.get('authors', []), 1):
+        src = a.get('source') or next(iter(w.get('discovery_sources', [])), {})
+        status = weaker_status(src.get('verification_status'), w.get('verification_status'))
+        if confidence.get(a['person_id']) not in {None, 'confirmed'} and status == 'verified':
+            status = 'source_supported'
+        yield {'relation_id': f'ER-{w["work_id"]}-author-{i:02}', 'relation_type': 'authored_by',
+                     'from_id': w['work_id'], 'to_id': a['person_id'],
+                     'valid_from': w.get('publication_date'), 'valid_to': None,
+                     'verification_status': status,
+                     'evidence_locator': source_locators(src, 'Authorship stated by the cited metadata/byline; person identity resolution is a separate status.'),
+                     'role': 'authorship', 'work_id': w['work_id']}
+
+
+def person_affiliations(p):
+    for i, affiliation in enumerate(p.get('affiliation_history', []), 1):
+        relation = {'relation_id': f'ER-{p["person_id"]}-aff-{i:03}', 'relation_type': 'affiliated_with',
+                    'from_id': p['person_id'], 'to_id': affiliation['org_id'],
+                    'valid_from': affiliation.get('valid_from'), 'valid_to': affiliation.get('valid_to'),
+                    'verification_status': affiliation.get('verification_status', 'source_supported'),
+                    'evidence_locator': affiliation.get('evidence_locator', [])}
+        if affiliation.get('role'):
+            relation['role'] = affiliation['role']
+        if affiliation.get('work_id'):
+            relation['work_id'] = affiliation['work_id']
+        yield relation
+
+
 def entity_relations(works, people, project_relations):
-    rows = []
-    for w in sorted(works.values(), key=lambda x: x['work_id']):
-        for i, a in enumerate(w.get('authors', []), 1):
-            src = a.get('source') or next(iter(w.get('discovery_sources', [])), {})
-            person = people.get(a['person_id'], {})
-            status = weaker_status(src.get('verification_status'), w.get('verification_status'))
-            if person.get('identity_confidence') not in {None, 'confirmed'} and status == 'verified':
-                status = 'source_supported'
-            rows.append({'relation_id': f'ER-{w["work_id"]}-author-{i:02}', 'relation_type': 'authored_by',
-                         'from_id': w['work_id'], 'to_id': a['person_id'],
-                         'valid_from': w.get('publication_date'), 'valid_to': None,
-                         'verification_status': status,
-                         'evidence_locator': source_locators(src, 'Authorship stated by the cited metadata/byline; person identity resolution is a separate status.'),
-                         'role': 'authorship', 'work_id': w['work_id']})
-    for p in sorted(people.values(), key=lambda x: x['person_id']):
-        for i, affiliation in enumerate(p.get('affiliation_history', []), 1):
-            relation = {'relation_id': f'ER-{p["person_id"]}-aff-{i:03}', 'relation_type': 'affiliated_with',
-                        'from_id': p['person_id'], 'to_id': affiliation['org_id'],
-                        'valid_from': affiliation.get('valid_from'), 'valid_to': affiliation.get('valid_to'),
-                        'verification_status': affiliation.get('verification_status', 'source_supported'),
-                        'evidence_locator': affiliation.get('evidence_locator', [])}
-            if affiliation.get('role'):
-                relation['role'] = affiliation['role']
-            if affiliation.get('work_id'):
-                relation['work_id'] = affiliation['work_id']
-            rows.append(relation)
+    confidence = {key: p.get('identity_confidence') for key, p in people.items()}
+    rows = [r for w in works.values() for r in work_authorships(w, confidence)]
+    rows.extend(r for p in people.values() for r in person_affiliations(p))
     rows.extend(project_relations)
     ids = [r['relation_id'] for r in rows]
     if len(ids) != len(set(ids)):
@@ -345,6 +349,10 @@ def run(args):
     temp = args.repo / 'temp'
     registry = json.loads((temp / 'schema.json').read_text())
     scope = json.loads((temp / 'snapshots/scope.json').read_text())
+    checkpoint = re.fullmatch(r'CP-(\d+)', args.checkpoint)
+    if checkpoint and int(checkpoint[1]) >= 13:
+        from export_bounded import run_partitioned
+        return run_partitioned(args, registry, scope)
     data = {}
     counts = {}
     decode_row = json.JSONDecoder(object_pairs_hook=share_export_labels).decode
@@ -416,16 +424,20 @@ def run(args):
     out.mkdir(parents=True, exist_ok=True)
     (out / 'ref.bib').write_text(bibtex, encoding='utf-8')
     artifacts = [out / 'ref.bib']
-    partitioned = re.fullmatch(r'CP-(\d+)', args.checkpoint)
-    partitioned = partitioned and int(partitioned[1]) >= 13
     for name, obj in objects.items():
         path = out / 'temp/exports' / (name + '.json')
-        if partitioned and name in {'research_entities', 'citation_graph'}:
-            write_view(path, obj, ENTITY_KEYS if name == 'research_entities' else GRAPH_KEYS)
-            artifacts.extend(view_files(path))
-        else:
-            write_json(path, obj)
-            artifacts.append(path)
+        write_json(path, obj)
+        artifacts.append(path)
+    metrics = dict(bibtex_entries=counts['works.jsonl'], graph_nodes=len(nodes), graph_edges=len(edges),
+                   unresolved_pointers=len(pointers), independent_progress=len(graph['independent_progress']),
+                   active_assessments=len(active), entity_relations=len(relations), paths=len(paths['paths']),
+                   path_gaps=sum(bool(p['gap_reason']) for p in paths['paths']))
+    statuses = Counter(r['verification_status'] for r in relations if r['relation_type'] == 'authored_by')
+    finish_export(args, prefix, active, counts, metrics, dict(statuses), schema_patch_needed, artifacts)
+
+
+def finish_export(args, prefix, active, counts, metrics, statuses, schema_patch_needed, artifacts):
+    out = args.output_dir
     for filename, header in [('evidence_matrix.csv', MATRIX_HEADER), ('research_implications.csv', IMPLICATION_HEADER)]:
         path = out / 'temp/exports' / filename
         with path.open('w', encoding='utf-8', newline='') as f:
@@ -441,16 +453,9 @@ def run(args):
     patch_path = args.report.parent / 'graph-schema-patch.json'
     write_json(patch_path, patch)
     artifacts.extend(out / 'temp/exports' / filename for filename in ('evidence_matrix.csv', 'research_implications.csv'))
-    report = {'scope_id': scope['scope_id'], 'checkpoint_id': args.checkpoint,
-              'schema_version': registry['schema_version'], 'output_dir': str(out),
-              'canonical_schema_pointer_patch_needed': schema_patch_needed,
-              'schema_patch_path': str(patch_path), 'input_record_counts': counts,
-              'counts': {'bibtex_entries': counts['works.jsonl'], 'graph_nodes': len(nodes), 'graph_edges': len(edges),
-                         'unresolved_pointers': len(pointers), 'independent_progress': len(graph['independent_progress']),
-                         'active_assessments': len(active), 'entity_relations': len(relations),
-                         'paths': len(paths['paths']), 'path_gaps': sum(bool(p['gap_reason']) for p in paths['paths'])},
-              'authorship_statuses': dict(Counter(r['verification_status'] for r in relations if r['relation_type'] == 'authored_by')),
-              'schema_errors': errors,
+    report = {**prefix, 'output_dir': str(out), 'canonical_schema_pointer_patch_needed': schema_patch_needed,
+              'schema_patch_path': str(patch_path), 'input_record_counts': counts, 'counts': metrics,
+              'authorship_statuses': statuses, 'schema_errors': [],
               'artifact_hashes': {str(p.relative_to(out)): hashlib.sha256(p.read_bytes()).hexdigest() for p in artifacts}}
     write_json(args.report, report)
     print(json.dumps(report, ensure_ascii=False, indent=2))

@@ -28,7 +28,7 @@ from urllib.parse import unquote
 
 from jsonschema import Draft202012Validator, FormatChecker
 from storage import read_logical
-from partitioned_research_json import load_view, view_files
+from partitioned_research_json import ENTITY_KEYS, GRAPH_KEYS, checked_view, load_view, view_files
 from partitioned_checkpoint import checkpoint_files, load_checkpoint
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -177,6 +177,11 @@ class Audit:
             if kind in {'research_entities', 'citation_graph'}:
                 for part in view_files(path):
                     self.watch(part)
+                keys = ENTITY_KEYS if kind == 'research_entities' else GRAPH_KEYS
+                value = checked_view(path, self.schema['$defs'][kind], self.validator(kind), keys)
+                if value is not None:
+                    self.counts['schema_records'] += 1
+                    return value
                 value = load_view(path)
             elif kind == 'checkpoint':
                 public = json.loads(Path(path).read_bytes())
@@ -895,6 +900,7 @@ class Audit:
                     self.require(all(p.get(k) == a.get(k) for k in p), 'graph_independent_progress_value', 'Assessment differs', p.get('assessment_id'))
             del nodes, export_edges, unresolved, independent
         del graph
+        paths = load_export('research_paths')
         entities = load_export('research_entities')
         relation_index = {}
         if entities:
@@ -910,32 +916,44 @@ class Audit:
                 if row.get('work_id') in works:
                     self.require(works[row['work_id']]['work_key'] == row.get('work_key'), 'entities_work_key', row.get('work_key'), row['work_id'])
             relations = entities.get('relations', [])
-            relation_index = {r.get('relation_id'): r for r in relations}
-            self.require(len(relation_index) == len(relations), 'entities_duplicate_relation', 'Relation IDs duplicated')
+            canonical_projects = self.datasets.get('project-relations.jsonl', [])
+            needed = {r.get('relation_id') for r in canonical_projects}
+            needed.update(s.get('relation_id') for p in (paths or {}).get('paths', []) for s in p.get('ordered_steps', []))
+            relation_ids = set()
+            actual_authors = set()
+            actual_affiliations = Counter()
+            project_outputs = set()
             all_entities = set(works) | set(self.indices.get('person', {})) | set(self.indices.get('organization', {})) | set(self.indices.get('project', {}))
             for r in relations:
+                rid = r.get('relation_id')
+                relation_ids.add(rid)
+                if rid in needed:
+                    relation_index[rid] = r
+                if r.get('relation_type') == 'authored_by':
+                    actual_authors.add((r.get('from_id'), r.get('to_id')))
+                if r.get('relation_type') == 'affiliated_with':
+                    actual_affiliations[tuple(r.get(k) for k in ('from_id','to_id','work_id','role','valid_from','valid_to'))] += 1
+                if r.get('relation_type') == 'project_output':
+                    project_outputs.add(rid)
                 self.require(r.get('from_id') in all_entities and r.get('to_id') in all_entities,
                              'entities_relation_endpoint', f'{r.get("from_id")} -> {r.get("to_id")}', r.get('relation_id'))
                 for loc in r.get('evidence_locator', []):
                     self.source_check(loc.get('source_id'), r.get('relation_id'), 'evidence_locator')
+            self.require(len(relation_ids) == len(relations), 'entities_duplicate_relation', 'Relation IDs duplicated')
+            del relation_ids
             expected_authors = {(wid, a.get('person_id')) for wid, w in works.items() for a in w.get('authors', [])}
-            actual_authors = {(r.get('from_id'), r.get('to_id')) for r in relations if r.get('relation_type') == 'authored_by'}
             self.same_set(actual_authors, expected_authors, 'entities_authorship_relation_set')
             expected_affiliations = Counter((pid, a.get('org_id'), a.get('work_id'), a.get('role'), a.get('valid_from'), a.get('valid_to'))
                 for pid, person in self.indices.get('person', {}).items() for a in person.get('affiliation_history', []))
-            actual_affiliations = Counter((r.get('from_id'), r.get('to_id'), r.get('work_id'), r.get('role'), r.get('valid_from'), r.get('valid_to'))
-                for r in relations if r.get('relation_type') == 'affiliated_with')
             self.require(actual_affiliations == expected_affiliations, 'entities_affiliation_relation_multiset',
                          {'missing': sum((expected_affiliations - actual_affiliations).values()),
                           'extra': sum((actual_affiliations - expected_affiliations).values())})
-            canonical_projects = self.datasets.get('project-relations.jsonl', [])
-            self.same_set({r.get('relation_id') for r in relations if r.get('relation_type') == 'project_output'},
+            self.same_set(project_outputs,
                           {r.get('relation_id') for r in canonical_projects if r.get('relation_type') == 'project_output'},
                           'entities_project_output_relation_set')
             for canonical in canonical_projects:
                 self.require(relation_index.get(canonical.get('relation_id')) == canonical,
                              'entities_project_relation_value', 'Canonical project relation missing or changed', canonical.get('relation_id'))
-        paths = load_export('research_paths')
         if paths:
             rows = paths.get('paths', [])
             self.require(len(rows) == len({p.get('path_id') for p in rows}), 'paths_duplicate_id', 'Duplicate path ID')
