@@ -44,12 +44,12 @@ def verify_inputs(obj,inputs,historical,checkpoint_commit):
         require(actual==expected,"Evidence fingerprint changed "+name)
 
 
-def source_timing():
+def source_timing(run_id=RUN):
     families=defaultdict(list)
     outcomes=Counter()
-    for p in sorted(OUT.glob("Q-RUN13-*.json")):
+    for p in sorted(OUT.glob("Q-RUN"+str(int(run_id[4:]))+"-*.json")):
         r=read(p)
-        require(r["external_request_count"]==1 and r["run_id"]==RUN and r["query_id"]==p.stem,"Source receipt identity differs")
+        require(r["external_request_count"]==1 and r["run_id"]==run_id and r["query_id"]==p.stem,"Source receipt identity differs")
         a,b=(datetime.fromisoformat(r[k]) for k in ("requested_at_utc","completed_at_utc"))
         require(a<=b,"Invalid source clock")
         families[r["source_id"]].append((a,b,p.stem))

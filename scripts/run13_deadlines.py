@@ -104,27 +104,33 @@ def events_for(manifest, targets, evaluated):
 
 
 def main():
+    global RUN, CP, STATE
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--apply", action="store_true")
     group.add_argument("--inspect-examples", action="store_true")
     parser.add_argument("--receipt-id")
+    parser.add_argument("--run-id", choices=("RUN-0013","RUN-0014"), default="RUN-0013")
     args = parser.parse_args()
+    RUN=args.run_id
+    STATE="temp/runs/"+RUN+".json"
     require(Path(git(ROOT, "rev-parse", "--show-toplevel").decode().strip()).resolve() == ROOT, "Run in repository root")
     head = git(ROOT, "rev-parse", "HEAD").decode().strip()
     state_bytes = (ROOT / STATE).read_bytes()
     run = json.loads(state_bytes)
-    require(run["run_id"] == RUN and run["scope_id"] == "SCOPE-0001" and run["start_checkpoint_id"] == "CP-0014",
+    CP=run["target_checkpoint_id"]
+    parent={"RUN-0013":"CP-0014","RUN-0014":"CP-0015"}[RUN]
+    require(run["run_id"] == RUN and run["scope_id"] == "SCOPE-0001" and run["start_checkpoint_id"] == parent,
             "Wrong run, scope or parent")
     git(ROOT, "merge-base", "--is-ancestor", run["start_commit_sha"], head)
     manifest_bytes = (ROOT / MANIFEST).read_bytes()
     manifest = json.loads(manifest_bytes)
     if args.apply:
-        require(run["status"] in ("running", "checkpoint_preparation"), "Maintenance requires the open RUN13")
+        require(run["status"] in ("active", "running", "checkpoint_preparation"), "Maintenance requires an open run")
         require(args.receipt_id and len(args.receipt_id) == 32 and all(c in "0123456789abcdef" for c in args.receipt_id),
                 "Use the PowerShell publisher's unique receipt identifier")
-        candidate = ROOT / "temp/snapshots/checkpoints/CP-0015.json"
-        require(not candidate.exists() or json.loads(candidate.read_bytes())["status"] == "invalid", "CP15 already sealed")
+        candidate = ROOT / "temp/snapshots/checkpoints" / (CP+".json")
+        require(not candidate.exists() or json.loads(candidate.read_bytes())["status"] == "invalid", "Checkpoint already sealed")
         require(not git(ROOT, "status", "--porcelain").strip(), "Unpublished work requires independent synchronization")
     latest = clocks(manifest)
     now = datetime.now(timezone.utc)

@@ -88,7 +88,7 @@ def verify(repo,ref,scratch,out,determinism, *, snapshot_path=CANDIDATE, post_pa
         frontier=json.loads(get(commit,run["next_backward_frontier"]))
         require(frontier["continuing_task_count"]==len(frontier["worklist"])==checkpoint["coverage"]["backward_queue"]["work_count"]
                 and frontier["canonical_parents"]==checkpoint["coverage"]["recursive_cursor"]["canonical_parents"],"Recursive queue differs")
-        if run_id=="RUN-0013":
+        if "admission_reviews" in frontier:
             queue_tasks={r["work_id"]:r["task_id"] for r in frontier["worklist"]}
             for wid,review in frontier["admission_reviews"].items():
                 require(queue_tasks[wid]==review["reference_task_id"] and review["identity_task_id"] in restored["task_cursor_state"]

@@ -134,7 +134,7 @@ def collect(frozen, run_id=RUN):
         scientific_gates=parent["coverage"]["scientific_gates"],unknown_review=dict(field_states=dict(fields),open_tasks=len(clocks),overdue_open_tasks=len(due),
             unupgraded_overdue_tasks=0,next_deadline_utc=min((v.isoformat().replace("+00:00","Z") for v in clocks.values() if v>now),default=None)),
         task_states=dict(Counter(t["task_state"] for t in latest.values())),logical_record_counts=totals,
-        **{("delta_from_cp14" if run_id == "RUN-0013" else "delta_from_recovered_cp13" if use_run12 else "delta_from_cp12" if use_run11 else "delta_from_cp11"):delta},
+        **{("delta_from_cp"+str(int(run["start_checkpoint_id"][3:])) if run_id in ("RUN-0013","RUN-0014") else "delta_from_recovered_cp13" if use_run12 else "delta_from_cp12" if use_run11 else "delta_from_cp11"):delta},
         source_requests=dict(by_source=dict(Counter(o["source_id"] for o in observations)),by_status=dict(Counter(o["status"] for o in observations))),
         backward_queue=dict(path=run["next_backward_frontier"],work_count=len(frontier)),
         version_review=read(ROOT/run["version_review_file"] if continuing else TEMP/"reports"/(run_id+"-cited-versions.json"))["counts"],
@@ -159,7 +159,7 @@ def collect(frozen, run_id=RUN):
         inherited={r["work_id"] for r in original[source_report["visited"]:]}
         require(inherited.isdisjoint(discovered) and {r["work_id"] for r in frontier}==inherited|set(discovered),"Saved frontier lost or duplicated a continuing Work")
         coverage["parent_reference_search"]={k:source_report[k] for k in ("visited","with_entries","without_entries","positions","original_bibliographies_verified_complete")}
-        if run_id=="RUN-0013":
+        if run_id in ("RUN-0013","RUN-0014"):
             coverage["version_review"]=source_report["scientific_reviews"]["versions"]
             coverage["abstract_review"]=source_report["scientific_reviews"]["entities_and_abstracts"]
     # All entity, deadline and task-type checks are finished. Reuse the current rows for the checkpoint.

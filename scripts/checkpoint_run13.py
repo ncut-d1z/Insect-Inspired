@@ -28,21 +28,36 @@ INPUTS = Path("temp/validation/cp15-inputs.json")
 POST = "temp/validation/cp15-post-push.json"
 PRE = TEMP / "validation/cp15-export-readback.json"
 REPORT = TEMP / "reports/P3-P6-CP0015.md"
+TAG = "cp15"
+
+
+def configure(run_id):
+    global RUN, CP, STATE, SNAP, HISTORY, INPUTS, POST, PRE, REPORT, TAG
+    RUN = run_id
+    STATE = TEMP / "runs" / (RUN + ".json")
+    CP = read(STATE)["target_checkpoint_id"]
+    TAG = "cp" + str(int(CP[3:]))
+    SNAP = Path("temp/snapshots/checkpoints") / (CP + ".json")
+    HISTORY = Path("temp/validation") / (TAG + "-history.json")
+    INPUTS = Path("temp/validation") / (TAG + "-inputs.json")
+    POST = "temp/validation/" + TAG + "-post-push.json"
+    PRE = TEMP / "validation" / (TAG + "-export-readback.json")
+    REPORT = TEMP / "reports" / ("P3-P6-" + CP.replace("-","") + ".md")
 
 
 def frozen_files():
     tracked = set(git(ROOT,"ls-files","-z").decode().split("\0")) - {""}
     excluded = {"README.md", "temp/progress.md", "temp/change-log.md", "ref.bib", *WEB_FILES,
                 SNAP.as_posix(), HISTORY.as_posix(), INPUTS.as_posix(), REPORT.relative_to(ROOT).as_posix()}
-    return {p for p in tracked-excluded if not p.startswith(("temp/validation/cp15-","temp/exports/","temp/snapshots/checkpoints/CP-0015/"))}
+    return {p for p in tracked-excluded if not p.startswith(("temp/validation/"+TAG+"-","temp/exports/","temp/snapshots/checkpoints/"+CP+"/"))}
 
 
 def prepare(out):
     require(out.is_absolute() and not out.exists() and not out.is_relative_to(ROOT), "Use a fresh independent output")
     require(not git(ROOT,"status","--porcelain").strip(),"Commit and verify all inputs first")
     run = read(STATE)
-    parent = read(TEMP/"snapshots/checkpoints/CP-0014.json")
-    require(parent["status"]=="valid" and run["start_checkpoint_id"]==parent["checkpoint_id"],"Different CP14 parent")
+    parent = read(TEMP/"snapshots/checkpoints"/(run["start_checkpoint_id"]+".json"))
+    require(parent["status"]=="valid" and run["start_checkpoint_id"]==parent["checkpoint_id"],"Different parent checkpoint")
     revision = head()
     when = stamp()
     # Both readers bind to the same frozen inputs. Keep the large cursor set in this process.
@@ -86,7 +101,10 @@ def seal(qa):
     require(set(inputs)==frozen_files() and inputs==input_snapshot(ROOT,inputs) and input_digest(inputs)==public["validation_results"]["input_digest_sha256"]
             and digest(ROOT/HISTORY)==public["validation_results"]["history_sha256"],"Frozen evidence changed")
     proofs = gather(qa,public,bound,checkpoint=CP,prereadback=PRE)
-    from run13_accounting import narrative
+    if RUN == "RUN-0014":
+        from run14_accounting import narrative
+    else:
+        from run13_accounting import narrative
     study = read(ROOT/run["source_accounting"])
     until = datetime.fromisoformat(run["started_at_utc"])+timedelta(hours=run["budget"]["wall_clock_hours"])
     cp = load_checkpoint(ROOT/SNAP)
@@ -98,19 +116,19 @@ def seal(qa):
     files = {TEMP/"validation"/k:encode(v)+b"\n" for k,v in proofs.items()}
     files[REPORT] = narrative(study,cp,proofs).encode()
     log = TEMP/"change-log.md"
-    files[log]=(log.read_text("utf-8").rstrip()+"\n\n## CP-0015\n\n"+now+"。保存分批检索结果、原始来源和复核证据。[阶段报告](reports/P3-P6-CP0015.md)\n").encode()
+    files[log]=(log.read_text("utf-8").rstrip()+"\n\n## "+CP+"\n\n"+now+"。保存分批检索结果、原始来源和复核证据。[阶段报告](reports/"+REPORT.name+")\n").encode()
     progress=TEMP/"progress.md"
     title,body=progress.read_text("utf-8").split("\n",1)
-    files[progress]=(title+"\n\n## CP-0015\n\n"+now+"。P3–P6 继续开放。下一游标为 "+study["next_original_key"]+"。[研究与缺口](reports/P3-P6-CP0015.md)\n\n"+body.lstrip()).encode()
+    files[progress]=(title+"\n\n## "+CP+"\n\n"+now+"。P3–P6 继续开放。下一游标为 "+study["next_original_key"]+"。[研究与缺口](reports/"+REPORT.name+")\n\n"+body.lstrip()).encode()
     rd=ROOT/"README.md"; text=rd.read_text("utf-8"); left=text.index("执行状态统一记录于 ");right=text.index("\n\n",left)
-    files[rd]=(text[:left]+"执行状态统一记录于 [进度追踪](temp/progress.md)。最近有效检查点为 [CP-0015](temp/snapshots/checkpoints/CP-0015.json)。[本轮报告](temp/reports/P3-P6-CP0015.md)记录研究成果、来源缺口及续检游标。"+text[right:]).encode()
+    files[rd]=(text[:left]+"执行状态统一记录于 [进度追踪](temp/progress.md)。最近有效检查点为 ["+CP+"]("+SNAP.as_posix()+")。[本轮报告]("+REPORT.relative_to(ROOT).as_posix()+")记录研究成果、来源缺口及续检游标。"+text[right:]).encode()
     run.update(status="checkpoint_validated_partial",sealed_at_utc=now,final_checkpoint_id=CP,closure=False)
     files[STATE]=encode(run)+b"\n"
     cp["status"]="valid"
     cp["failure_reasons"]=cp["failure_reasons"][1:]
-    cp["coverage"]["derived_views"]=dict(state="validated",counts=proofs["cp15-export-validation.json"]["counts"],hash_manifest="temp/validation/cp15-determinism.json")
+    cp["coverage"]["derived_views"]=dict(state="validated",counts=proofs[TAG+"-export-validation.json"]["counts"],hash_manifest="temp/validation/"+TAG+"-determinism.json")
     cp["validation_results"].update(state="passed",data_audit="passed",exports="passed",native_bibtex="passed",offline_browsers=2,
-            data_audit_errors=0,data_audit_warnings=proofs["cp15-data-audit.json"]["warning_count"],existing_records_lost=0,
+            data_audit_errors=0,data_audit_warnings=proofs[TAG+"-data-audit.json"]["warning_count"],existing_records_lost=0,
             audited_candidate_sha256=bound,audited_candidate_commit=revision,updated_at_utc=now,post_commit_receipt=POST,
             run_finalization_fields=["status","sealed_at_utc","final_checkpoint_id","closure"])
     tracked=set(git(ROOT,"ls-files","-z").decode().split("\0"))-{""}
@@ -132,12 +150,13 @@ if __name__=="__main__":
     parser.add_argument("--kind",choices=("candidate","export-parts","exports"))
     parser.add_argument("--group",type=int)
     parser.add_argument("--repo",type=Path)
-    parser.add_argument("--candidate-file",type=Path,default=SNAP)
+    parser.add_argument("--candidate-file",type=Path)
+    parser.add_argument("--run-id",choices=("RUN-0013","RUN-0014"),default="RUN-0013")
     parser.add_argument("--output",type=Path)
-    a=parser.parse_args();directory=a.directory.resolve()
+    a=parser.parse_args();configure(a.run_id);directory=a.directory.resolve()
     if a.action=="prepare":prepare(directory)
-    elif a.action=="exports":exports(directory,checkpoint=CP,candidate_file=a.candidate_file)
+    elif a.action=="exports":exports(directory,checkpoint=CP,candidate_file=a.candidate_file or SNAP)
     elif a.action=="audit":data_audit(directory/"data-audit.json",directory/"schema-parts.json",directory/"staged-exports.sha256",candidate=ROOT/SNAP,state_file=STATE)
-    elif a.action=="verify":verify(a.repo.resolve(),"refs/verification/run13",directory.parent,a.output.resolve(),directory/"determinism.json",snapshot_path=SNAP,post_path=POST,checkpoint_id=CP,run_id=RUN)
+    elif a.action=="verify":verify(a.repo.resolve(),"refs/verification/run"+str(int(RUN[4:])),directory.parent,a.output.resolve(),directory/"determinism.json",snapshot_path=SNAP,post_path=POST,checkpoint_id=CP,run_id=RUN)
     elif a.action=="seal":seal(directory)
     else:delivery(a.action,directory,a.kind,a.group,checkpoint=CP)

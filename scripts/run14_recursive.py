@@ -113,23 +113,35 @@ def integrate(start, end, repository, powershell):
     if report.exists() or (read(prior[-1])["next_index"] if prior else 0) != start:
         raise ValueError("Canonical cursor does not match the submitted slice")
     supplements = []
+    routes = []
     side = {}
     supplement_report = "temp/reports/RUN-0014-gap-reviewed.json"
-    attached = any(read(p).get("side_reviews") for p in prior)
-    if not attached and subprocess.check_output(["git","ls-tree","--name-only","HEAD","--",supplement_report],cwd=ROOT).strip():
-        import run14_supplement
-        supplements, linked, lookups = run14_supplement.inputs()
+    seen = {k for p in prior for k in read(p).get("side_reviews",{})}
+    def verified(name):
+        return subprocess.check_output(["git","-C",str(repository),"ls-tree","--name-only","refs/verification/run14","--",name]).strip()
+    import run14_supplement
+    attach = "gaps" not in seen and verified(supplement_report)
+    attach_routes = "other_doi_routes" not in seen and verified(run14_supplement.ROUTES.relative_to(ROOT).as_posix())
+    def bind_supplement(linked,lookups):
         inputs.update(linked)
         sources.update(lookups)
         with blobs(repository) as get:
             for p in linked | lookups:
                 if hashlib.sha256(get("refs/verification/run14",p.relative_to(ROOT).as_posix())).hexdigest()!=digest(p):
                     raise ValueError("Supplement has not completed independent readback: "+p.name)
-    ledger = Canonical(data + supplements, inputs, sources)
+    if attach:
+        supplements, linked, lookups = run14_supplement.inputs()
+        bind_supplement(linked,lookups)
+    if attach_routes:
+        routes, linked, lookups = run14_supplement.route_inputs()
+        bind_supplement(linked,lookups)
+    ledger = Canonical(data + supplements + routes, inputs, sources)
     coverage = ledger.register(data)
-    if supplements:
+    if attach:
         extra = ledger.register(supplements)
         side = run14_supplement.register(ledger,extra)
+    if attach_routes:
+        side["other_doi_routes"]=run14_supplement.register_routes(ledger,ledger.register(routes))
     ledger.account(sources)
     additions = {k: list(v.values()) for k, v in ledger.adds.items() if v}
     record = dict(run_id=RUN, scope_id=SCOPE, checkpoint_id=CP, starting_index=start, next_index=end,
