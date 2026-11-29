@@ -161,6 +161,7 @@ def collect(frozen, run_id=RUN):
         coverage["parent_reference_search"]={k:source_report[k] for k in ("visited","with_entries","without_entries","positions","original_bibliographies_verified_complete")}
         if run_id=="RUN-0013":
             coverage["version_review"]=source_report["scientific_reviews"]["versions"]
+            coverage["abstract_review"]=source_report["scientific_reviews"]["entities_and_abstracts"]
     # All entity, deadline and task-type checks are finished. Reuse the current rows for the checkpoint.
     if continuing:
         for task in latest.values():
