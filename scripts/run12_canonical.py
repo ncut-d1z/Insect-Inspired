@@ -13,7 +13,7 @@ from run12_reference_search import CP, REPORTS, RUN, STATE, deferred, query
 from run11_source_limits import private_directory
 from run9_metadata_transaction import apply_batch
 from search_run11_bibliography import OUT, ROOT, SCOPE, TEMP, digest, read, stamp, write
-from storage import iter_logical
+from storage import iter_logical, matching_logical
 
 PLANS=TEMP/"reports/RUN-0012-identities"
 TRANSACTIONS=TEMP/"reports/RUN-0012-canonical"
@@ -38,7 +38,8 @@ def rows(start,end,*,state_path=STATE,reports=REPORTS,dataset_reader=iter_logica
     owners=read(frontier)["worklist"][start:end]
     wanted={o["work_id"] for o in owners}
     if len(owners)!=end-start or len(wanted)!=len(owners):raise ValueError("Ambiguous input positions")
-    titles={w["work_id"]:[w["canonical_title"],*w["title_variants"]] for w in dataset_reader("works.jsonl") if w["work_id"] in wanted}
+    works = matching_logical("works.jsonl",{"work_id":wanted}) if dataset_reader is iter_logical else dataset_reader("works.jsonl")
+    titles={w["work_id"]:[w["canonical_title"],*w["title_variants"]] for w in works if w["work_id"] in wanted}
     attempts=defaultdict(set);paths=set();inputs=set();data=[]
     for path in sorted(reports.glob("*.json")):
         lo,hi=map(int,path.stem.split("-"))

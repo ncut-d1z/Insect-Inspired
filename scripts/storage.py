@@ -1,19 +1,60 @@
 """Snapshot JSONL partition transport. Records and IDs do not change."""
 from pathlib import Path
-import json,hashlib
+import json,hashlib,re
 REPO=Path(__file__).resolve().parents[1];TEMP=REPO/'temp'
-def iter_logical(name,base=TEMP,*,decode=json.loads):
+def logical_paths(name,base=TEMP):
  path=Path(base)/name
  manifest=Path(base)/'partitions/manifest.json'
- parts=[path]
  if manifest.exists():
-  d=json.loads(manifest.read_bytes())
-  if name in d['datasets']:parts=[Path(base)/x['path'] for x in d['datasets'][name]['parts']]
- for p in parts:
+  datasets=json.loads(manifest.read_bytes())['datasets']
+  if name in datasets:return [Path(base)/x['path'] for x in datasets[name]['parts']]
+ return [path]
+
+def iter_logical(name,base=TEMP,*,decode=json.loads):
+ for p in logical_paths(name,base):
   with p.open(encoding="utf-8") as f:
    for line in f:
     if line.strip():yield decode(line)
 
+# These exact prefixes contain only top-level scalar fields. Other key orders,
+# escaped keys and non-string values take the ordinary complete JSON decoder.
+_JSON_FIELD = rb'"\s*:\s*"([^"\\]*)"\s*'
+_JSON_NEXT = rb',\s*"'
+_PREFIX_FIELDS = {
+    'works.jsonl': ('work_id',),
+    'tasks.jsonl': ('task_id','entity_type','entity_id'),
+    'discovery-paths.jsonl': ('discovery_id','scope_id','work_id'),
+    'citation-edges.jsonl': ('edge_id','citing_key'),
+    'reference-occurrences.jsonl': ('occurrence_id',),
+}
+_PREFIXES = {name:re.compile(rb'^\s*\{\s*"' + _JSON_NEXT.join(key.encode() + _JSON_FIELD for key in fields))
+             for name,fields in _PREFIX_FIELDS.items()}
+
+
+def row_predicate(name, matching):
+    fields = _PREFIX_FIELDS[name]
+    if not matching.keys() <= set(fields):
+        raise ValueError('Unindexed selection fields for '+name)
+    pattern = _PREFIXES[name]
+    wanted = [(fields.index(field)+1,{s.encode('utf8') for s in values}) for field,values in matching.items()]
+    def select(raw):
+        match = pattern.match(raw)
+        if match and not any(match[group] in values for group,values in wanted):
+            return None
+        parsed = json.loads(raw)
+        return parsed if any(parsed.get(field) in values for field,values in matching.items()) else None
+    return select
+
+
+def matching_logical(name, matching, base=TEMP):
+    if not any(matching.values()):return
+    select = row_predicate(name, matching)
+    for path in logical_paths(name,base):
+        with path.open('rb') as source:
+            for raw in source:
+                if raw.isspace():continue
+                row = select(raw)
+                if row is not None:yield row
 def read_logical(name,base=TEMP):
  return list(iter_logical(name,base))
 

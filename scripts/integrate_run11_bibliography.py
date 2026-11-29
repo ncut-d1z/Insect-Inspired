@@ -13,7 +13,7 @@ from run10_reference_records import doi, fields, identifiers, norm, token
 from run11_reference_inventory import BATCHES, SUPPLEMENT, manifest, preferred, queue_inputs, raw_ids, receipt, source_pages
 from run9_metadata_transaction import apply_batch
 from search_run11_bibliography import CP, OUT, ROOT, RUN, SCOPE, TEMP, WIDTH, digest, read, stamp
-from storage import iter_logical
+from storage import iter_logical, matching_logical
 
 OUTCOMES=TEMP/"reports/RUN-0011-canonical"
 BAD_DOI="10.1523/jneurosci.19-19-08573.1999"
@@ -110,23 +110,23 @@ class Canonical(Batch):
                 for k in identifiers(a):self.identities[k].add(a["target_id"])
         self.keys.update(r["work_key"] for r in iter_logical("merged-work-audit.jsonl") if r.get("work_key"))
         self.roots={}
-        for r in iter_logical("discovery-paths.jsonl"):
+        for r in matching_logical("discovery-paths.jsonl",{"work_id":owners}):
             wid=r["work_id"]
             if wid in owners and r.get("source_supported_relation") and r["steps"]==self.works[wid]["discovery_path"]:
                 self.roots[wid]=r["root_seed_id"]
         assert self.roots.keys()==owners
         qowners={o["task_id"] for p in qpaths for o in receipt(p.stem)["owners"]}
-        self.latest={r["task_id"]:r for r in iter_logical("tasks.jsonl") if r["entity_id"] in owners or r["task_id"] in qowners}
+        self.latest={r["task_id"]:r for r in matching_logical("tasks.jsonl",{"entity_id":owners,"task_id":qowners})}
         self.known_queries=set();self.prior_queries={}
         for q in iter_logical("queries.jsonl"):
             self.known_queries.add(q["query_id"])
             if (OUT/(q["query_id"]+".json")) in qpaths:self.prior_queries[q["query_id"]]=q
         keys={self.works[k]["work_key"] for k in owners}
-        self.edges={(r["citing_key"],r["cited_key"]):r for r in iter_logical("citation-edges.jsonl") if r["citing_key"] in keys}
+        self.edges={(r["citing_key"],r["cited_key"]):r for r in matching_logical("citation-edges.jsonl",{"citing_key":keys})}
         self.prior_positions={}
         if getattr(self,"reuse_citing_positions",False) and self.edges:
             known_ids={rid for e in self.edges.values() for rid in e["occurrence_ids"]}
-            for occurrence in iter_logical("reference-occurrences.jsonl"):
+            for occurrence in matching_logical("reference-occurrences.jsonl",{"occurrence_id":known_ids}):
                 if occurrence["occurrence_id"] in known_ids:
                     key=(occurrence["citing_work_id"],occurrence["version_id"],occurrence["source"]["source_id"],occurrence["section"],occurrence["raw_fingerprint"])
                     self.prior_positions.setdefault(key,occurrence)

@@ -6,7 +6,7 @@ from integrate_run10_references import Batch, nonapplicable, source
 from run10_reference_records import doi, identifiers, norm, token
 from run9_metadata_transaction import apply_batch
 from search_run11_bibliography import CP, OUT, ROOT, RUN, SCOPE, TEMP, digest, read, stamp
-from storage import iter_logical
+from storage import iter_logical, matching_logical
 
 VREPORT=TEMP/"reports/RUN-0011-cited-versions.json"
 AREPORT=TEMP/"reports/RUN-0011-abstract-affiliation-review.json"
@@ -23,9 +23,9 @@ class Ledger(Batch):
         self.adds=defaultdict(dict);self.changes=defaultdict(dict)
         self.source_credit=defaultdict(list);self.task_queries=defaultdict(set);self.input_paths=set()
         self.now=stamp()
-        self.works={r["work_id"]:r for r in iter_logical("works.jsonl") if r["work_id"] in work_ids}
+        self.works={r["work_id"]:r for r in matching_logical("works.jsonl",{"work_id":work_ids})}
         entities=work_ids|set(other_entities)
-        self.latest={r["task_id"]:r for r in iter_logical("tasks.jsonl") if r["task_id"] in wanted_tasks or r["entity_id"] in entities}
+        self.latest={r["task_id"]:r for r in matching_logical("tasks.jsonl",{"task_id":wanted_tasks,"entity_id":entities})}
         self.known_queries={r["query_id"] for r in iter_logical("queries.jsonl")}
         self.versions=list(iter_logical("versions.jsonl"))
         self.counts=Counter()
