@@ -26,16 +26,17 @@ try {
     git add -A -- @Paths
     if (!@(git diff --cached --name-only).Count) {return}
     git diff --cached --check
-    git commit --quiet -m $Message
+    # Keep full-store repacking out of the shared research publication lock.
+    git -c maintenance.auto=false -c gc.auto=0 commit --quiet -m $Message
     $committed = $true
     $head = git rev-parse HEAD
     $tree = git rev-parse 'HEAD^{tree}'
     $ref = 'refs/verification/run13'
-    git push --quiet origin refs/heads/main:refs/heads/main
+    git -c maintenance.auto=false -c gc.auto=0 push --quiet origin refs/heads/main:refs/heads/main
     try {
-        git -C $VerificationRepository -c http.lowSpeedTime=45 -c http.lowSpeedLimit=512 -c credential.interactive=false fetch --quiet --no-tags 'https://github.com/ncut-d1z/Insect-Inspired.git' ('refs/heads/main:'+$ref)
+        git -C $VerificationRepository -c http.lowSpeedTime=45 -c http.lowSpeedLimit=512 -c credential.interactive=false fetch --quiet --no-auto-maintenance --no-tags 'https://github.com/ncut-d1z/Insect-Inspired.git' ('refs/heads/main:'+$ref)
     } catch {
-        git -C $VerificationRepository fetch --quiet --no-tags (git remote get-url origin) ('refs/heads/main:'+$ref)
+        git -C $VerificationRepository fetch --quiet --no-auto-maintenance --no-tags (git remote get-url origin) ('refs/heads/main:'+$ref)
     }
     if ($head -cne (git -C $VerificationRepository rev-parse $ref) -or $tree -cne (git -C $VerificationRepository rev-parse ($ref+'^{tree}'))) {throw 'Independent GitHub readback differs'}
     git log -1 --format='%h %s'
