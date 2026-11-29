@@ -78,15 +78,17 @@ def apply(start, end, hooks=()):
     paths.update(identity_receipts)
     reviews = {}
     hooks = list(hooks)
-    supplementary = "run13_version_addendum"
-    if supplementary not in hooks and not any(supplementary in read(p).get("side_reviews", {}) for p in prior):
+    for supplementary in ("run13_version_addendum", "run13_insect_addendum"):
+        if supplementary in hooks or any(supplementary in read(p).get("side_reviews", {}) for p in prior):
+            continue
         module_path = "scripts/" + supplementary + ".py"
-        if subprocess.check_output(["git", "ls-tree", "--name-only", "HEAD", "--", module_path], cwd=ROOT).strip():
-            from importlib import import_module
-            supplement = import_module(supplementary)
-            report_path = supplement.REPORT.relative_to(ROOT).as_posix()
-            if subprocess.check_output(["git", "ls-tree", "--name-only", "HEAD", "--", report_path], cwd=ROOT).strip():
-                hooks.append(supplementary)
+        if not subprocess.check_output(["git", "ls-tree", "--name-only", "HEAD", "--", module_path], cwd=ROOT).strip():
+            continue
+        from importlib import import_module
+        supplement = import_module(supplementary)
+        report_path = supplement.REPORT.relative_to(ROOT).as_posix()
+        if subprocess.check_output(["git", "ls-tree", "--name-only", "HEAD", "--", report_path], cwd=ROOT).strip():
+            hooks.append(supplementary)
     for name in hooks:
         from importlib import import_module
         module = import_module(name)
@@ -120,7 +122,7 @@ def main():
     parser.add_argument("end", type=int)
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--groups", type=int, default=12)
-    parser.add_argument("--hook", action="append", default=[], choices=("run13_gap_review","run13_version_reviews","run13_version_addendum"))
+    parser.add_argument("--hook", action="append", default=[], choices=("run13_gap_review","run13_version_reviews","run13_version_addendum","run13_insect_addendum"))
     a = parser.parse_args()
     queue_count = read(STATE)["queue_count"]
     if not 0 <= a.start < a.end <= queue_count:
