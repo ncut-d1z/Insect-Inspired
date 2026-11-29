@@ -1,0 +1,90 @@
+{
+  "checkpoint_id": "CP-0015",
+  "started_at_utc": "2026-11-29T02:51:13.874Z",
+  "offline": true,
+  "method": "Three new browser processes and empty browser profiles per entry, disabled network, navigation through usable rows. Browser launch time recorded separately.",
+  "samples": {
+    "topics": [
+      {
+        "navigation_seconds": 0.168,
+        "navigation_observed_seconds": 0.979,
+        "launch_to_ready_seconds": 9.533
+      },
+      {
+        "navigation_seconds": 0.333,
+        "navigation_observed_seconds": 0.477,
+        "launch_to_ready_seconds": 2.616
+      },
+      {
+        "navigation_seconds": 0.124,
+        "navigation_observed_seconds": 0.551,
+        "launch_to_ready_seconds": 2.298
+      }
+    ],
+    "misc": [
+      {
+        "navigation_seconds": 5.68,
+        "navigation_observed_seconds": 6.247,
+        "launch_to_ready_seconds": 13.769
+      },
+      {
+        "navigation_seconds": 2.434,
+        "navigation_observed_seconds": 2.619,
+        "launch_to_ready_seconds": 6.198
+      },
+      {
+        "navigation_seconds": 2.656,
+        "navigation_observed_seconds": 2.887,
+        "launch_to_ready_seconds": 4.503
+      }
+    ]
+  },
+  "checks": {
+    "nine_and_one_tables": true,
+    "exact_columns": true,
+    "isolated_offline_resources": true,
+    "local_search_sort": true,
+    "pagination_and_legacy_anchor": true,
+    "missing_doi": true,
+    "clear_and_empty": true,
+    "mobile": true,
+    "stable_bytes": true
+  },
+  "errors": [],
+  "artifacts": {
+    "ref.html": {
+      "bytes": 11199,
+      "sha256": "c04b1dfe71e886861b1e8d19c88a7aa9f14e3741f11ad6e423870fa171e8f532"
+    },
+    "misc.html": {
+      "bytes": 2626,
+      "sha256": "a881b3998fea4312b99b1f9b0a87198fe0c96c8047506f6ec4f8fd94d34ab111"
+    },
+    "ref-data/index.css": {
+      "bytes": 4174,
+      "sha256": "697815005cc6d2f19f9bf4a5e8ab0e7778cf198b10f2a418e7691742df9944cc"
+    },
+    "ref-data/index.js": {
+      "bytes": 6739,
+      "sha256": "36809472a20dccf93f38f805df5191cf797d57a43d1856cad7ed96182c8071d1"
+    },
+    "ref-data/topics.js": {
+      "bytes": 9150,
+      "sha256": "6e52a323d079def41967fe740cbc08ccb07378fbb3f529603a930761b310633c"
+    },
+    "ref-data/misc.js": {
+      "bytes": 25359747,
+      "sha256": "aeff6c0e5806b64123d64ab882185f5d44f541ed3f2ed1b8488f19f56cae0ace"
+    }
+  },
+  "browser": "158.0.8127.88",
+  "executable": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "median_seconds": {
+    "topics": 0.168,
+    "misc": 2.656
+  },
+  "total_bytes": 25393635,
+  "topic_load_bytes": 31262,
+  "passed": true,
+  "completed_at_utc": "2026-11-29T02:52:38.376Z"
+}

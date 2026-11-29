@@ -1,0 +1,19 @@
+{
+  "run_id": "RUN-0013",
+  "checkpoint_id": "CP-0015",
+  "status": "superseded_before_seal",
+  "canonical_input_commit": "9ef292eb051f3fad1a08f290af2f411d9aaf02ec",
+  "candidate_sha256": "9872527161462d97fa9c60f57cbd7d96a2fe25d3bcf226765111b5dfd348dcbc",
+  "remote_commit": "695053e47f9f972a05482af9aebb93d7cc584d98",
+  "scientific_coverage_changed": false,
+  "complete_data_audit": false,
+  "reason": "A field review reached its original deadline during export synchronization. The candidate remained invalid. The initial deadline transaction rolled back cleanly after a Windows file sharing conflict. The obsolete semantic audit readers were stopped, the actual deadline maintenance was committed and independently reread, and the saved export batch delivery was completed.",
+  "first_maintenance_commit": "e51e315042933d5f9ea03f638a4fc3d6c79c49f9",
+  "evidence_sha256": {
+    "determinism.json": "ecddb719a30c9350f83e183436b646866b68d6da542f4e7a9aa2c78eccc57baf",
+    "ui-chrome.json": "84485be44df7dfec45f5054f88c59b739ebf80bd554338346753528168a5e24e",
+    "ui-edge.json": "9dbf5e5c512ae39e3f2d93fe3ae61ef93954edd1ff14a966cc0383945120dd5b",
+    "bibtex-parse.json": "d8d109db68ffc8194363aa3fe876b68933b1570994ea56a34c762bd16532c15f",
+    "export-readback.json": "8a150a977828e1cad291d0fceaf0120395dbaa80e7832dbb992295105e124b11"
+  }
+}
