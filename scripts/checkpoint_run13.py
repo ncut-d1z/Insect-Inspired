@@ -63,7 +63,7 @@ def prepare(out):
     # Both readers bind to the same frozen inputs. Keep the large cursor set in this process.
     with ProcessPoolExecutor(max_workers=1) as workers:
         historical_scan = workers.submit(history_audit,revision,STATE)
-        counts,coverage,cursors,opened = collect(when,RUN)
+        counts,coverage,cursors,opened = collect(when,RUN,readonly_cursors=True)
         history = historical_scan.result()
     require(history["historical_rows_lost"]==0 and history["parent_checkpoint_sha256"]==run["start_sync_gate"]["checkpoint_sha256"],"Historical records differ")
     study = read(ROOT/run["source_accounting"])
@@ -83,7 +83,7 @@ def prepare(out):
     write_checkpoint(out/SNAP,data)
     del data,cursors,opened
     gc.collect()
-    restored = load_checkpoint(out/SNAP)
+    restored = load_checkpoint(out/SNAP,readonly_cursors=True)
     validate_checkpoint(ROOT,restored)
     files = [*checkpoint_files(out/SNAP),out/HISTORY,out/INPUTS]
     put(out/"candidate-files.json",encode({p.relative_to(out).as_posix():dict(bytes=p.stat().st_size,sha256=digest(p)) for p in files})+b"\n")
@@ -107,7 +107,7 @@ def seal(qa):
         from run13_accounting import narrative
     study = read(ROOT/run["source_accounting"])
     until = datetime.fromisoformat(run["started_at_utc"])+timedelta(hours=run["budget"]["wall_clock_hours"])
-    cp = load_checkpoint(ROOT/SNAP)
+    cp = load_checkpoint(ROOT/SNAP,readonly_cursors=True)
     require(cp["coverage"]["unknown_review"]["unupgraded_overdue_tasks"]==0,"Due field review maintenance is pending")
     next_due = cp["coverage"]["unknown_review"]["next_deadline_utc"]
     if next_due:

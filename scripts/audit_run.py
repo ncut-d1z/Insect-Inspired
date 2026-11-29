@@ -182,7 +182,7 @@ class Audit:
                 public = json.loads(Path(path).read_bytes())
                 for part in checkpoint_files(path, public):
                     self.watch(part)
-                value = load_checkpoint(path, public)
+                value = load_checkpoint(path, public, readonly_cursors=True)
             else:
                 value = json.loads(Path(path).read_text(encoding='utf-8'))
         except Exception as e:

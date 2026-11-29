@@ -80,16 +80,19 @@ def objects(value):
             stack.extend(v for v in current if isinstance(v, (dict, list)))
 
 
+def check_task_successor(row, old, since, deadline):
+    require(old is None or row['event_sequence'] > old['event_sequence'],
+            'Task event order is not strictly increasing: ' + row['task_id'])
+    if since:
+        require(row.get('unknown_since_utc') == since and row.get('deadline_at_utc') == deadline,
+                'Original unknown clock/deadline changed: ' + row['task_id'])
+
+
 def latest_tasks(rows):
     latest = {}
     for row in rows:
         old = latest.get(row['task_id'])
-        require(old is None or row['event_sequence'] > old['event_sequence'],
-                'Task event order is not strictly increasing: ' + row['task_id'])
-        if old and old.get('unknown_since_utc'):
-            require(row.get('unknown_since_utc') == old['unknown_since_utc']
-                    and row.get('deadline_at_utc') == old.get('deadline_at_utc'),
-                    'Original unknown clock/deadline changed: ' + row['task_id'])
+        check_task_successor(row, old, old and old.get('unknown_since_utc'), old and old.get('deadline_at_utc'))
         latest[row['task_id']] = row
     return latest
 

@@ -9,6 +9,21 @@ FORMAT = "partitioned-research-checkpoint-v1"
 COLLECTIONS = {"task_cursor_state": "task_id", "unresolved_tasks": "task_id"}
 
 
+def share_readonly_cursor(state, pool):
+    """Reuse equal, common cursor objects only inside read-only checkpoint operations."""
+    if 'cursor' not in state or state['cursor'] is not None or state.get('query_ids') != []:
+        return state
+    fields = tuple(sorted((k, v) for k, v in state.items() if k not in ('cursor', 'query_ids')))
+    if any(type(v) not in (str, int, type(None)) for _, v in fields):
+        return state
+    cached = pool.get(fields)
+    if cached is not None:
+        return cached
+    if len(pool) < 4096:
+        pool[fields] = state
+    return state
+
+
 def logical_chunks(checkpoint):
     yield b"{"
     for i, key in enumerate(sorted(checkpoint)):
@@ -67,7 +82,7 @@ def write_checkpoint(path, checkpoint):
     return index
 
 
-def load_checkpoint(path, public=None):
+def load_checkpoint(path, public=None, *, readonly_cursors=False):
     path = Path(path)
     if public is None:
         public = json.loads(path.read_bytes())
@@ -81,12 +96,13 @@ def load_checkpoint(path, public=None):
         raise ValueError("Checkpoint collections or scope differs")
     checkpoint = {k: v for k, v in public.items() if k not in ("format", "task_collections", "task_collections_sha256", "logical_bytes", "logical_sha256")}
     cursors = {}
+    pool = {}
     for row in records(index, folder, "task_cursor_state"):
         state = row["cursor_state"]
         for field in ("task_state", "failure_reason", "review_condition"):
             if isinstance(state.get(field), str):
                 state[field] = sys.intern(state[field])
-        cursors[row["task_id"]] = state
+        cursors[row["task_id"]] = share_readonly_cursor(state, pool) if readonly_cursors else state
     checkpoint["task_cursor_state"] = cursors
     checkpoint["unresolved_tasks"] = [r["task_id"] for r in records(index, folder, "unresolved_tasks")]
     if not set(checkpoint["unresolved_tasks"]) <= checkpoint["task_cursor_state"].keys() or logical_binding(checkpoint) != {k: public[k] for k in ("logical_bytes", "logical_sha256")}:

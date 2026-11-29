@@ -6,12 +6,31 @@ import json
 import sys
 
 from audit_cp10 import REQUEST_COUNT_BASIS
-from checkpoint_cp10 import CURSOR_FIELDS, DIMENSIONS, TERMINAL, latest_tasks, objects, require, utc
+from checkpoint_cp10 import CURSOR_FIELDS, DIMENSIONS, TERMINAL, check_task_successor, objects, require, utc
 from escalate_unknown_run7 import logical_lines, logical_names
+from partitioned_checkpoint import share_readonly_cursor
 from search_run10_references import CP, OUT, ROOT, RUN, SCOPE, TEMP, read
 
 
-def collect(frozen, run_id=RUN):
+def checkpoint_task_index(rows, frontier_tasks, *, readonly_cursors=False):
+    latest, clocks, owners, pool = {}, {}, {}, {}
+    for row in rows:
+        key = row["task_id"]
+        clock = clocks.get(key)
+        check_task_successor(row, latest.get(key), clock and clock[0], clock and clock[1])
+        if row.get("unknown_since_utc"):
+            clocks[key] = (row["unknown_since_utc"], row.get("deadline_at_utc"), row.get("overdue"), row.get("priority"))
+        if key in frontier_tasks:
+            owners[key] = row.get("entity_id")
+        state = {field: row.get(field) for field in CURSOR_FIELDS}
+        for field in ("task_state", "failure_reason", "review_condition"):
+            if isinstance(state[field], str):
+                state[field] = sys.intern(state[field])
+        latest[key] = share_readonly_cursor(state, pool) if readonly_cursors else state
+    return latest, clocks, owners
+
+
+def collect(frozen, run_id=RUN, *, readonly_cursors=False):
     run = read(TEMP / "runs" / (run_id+".json"))
     use_run11 = run_id == "RUN-0011"
     use_run12 = run_id == "RUN-0012"
@@ -40,18 +59,13 @@ def collect(frozen, run_id=RUN):
                         if (now-utc(value["unknown_since_utc"])).total_seconds() >= 86400:
                             require(state == "unknown_review_required", "Overdue unknown field")
                         fields[state] += 1
-    def task_events():
-        needed = (*CURSOR_FIELDS,"task_id","entity_id","unknown_since_utc","deadline_at_utc","overdue","priority")
-        for row in rows("tasks"):
-            task={k:row.get(k) for k in needed}
-            for k in ("task_state","failure_reason","review_condition","priority"):
-                if isinstance(task[k],str):task[k]=sys.intern(task[k])
-            yield task
-    latest = latest_tasks(task_events())
+    frontier=read(ROOT/run["next_backward_frontier"])["worklist"]
+    latest, field_clocks, owners = checkpoint_task_index(
+        rows("tasks"), {w["task_id"] for w in frontier}, readonly_cursors=readonly_cursors)
     opened = sorted(k for k,v in latest.items() if v["task_state"] not in TERMINAL)
-    clocks = {tid:utc(latest[tid]["deadline_at_utc"]) for tid in opened if latest[tid].get("unknown_since_utc")}
+    clocks = {tid:utc(field_clocks[tid][1]) for tid in opened if tid in field_clocks}
     due = {tid for tid,end in clocks.items() if end<=now}
-    require(all(latest[k]["overdue"] and latest[k]["priority"] in {"high","critical","urgent"} for k in due), "Unprocessed deadline")
+    require(all(field_clocks[k][2] and field_clocks[k][3] in {"high","critical","urgent"} for k in due), "Unprocessed deadline")
     dims = defaultdict(Counter)
     work_ids = set()
     keys = {}
@@ -124,8 +138,7 @@ def collect(frozen, run_id=RUN):
         for r in first:
             for page in r["source_lists"]:source_positions[page["source_id"]]+=page["rows"]
         require(source_positions=={"crossref":4680,"europepmc":4279,"openalex":166} and sum(bool(r["counts"].get("occurrences")) for r in first)==78,"CP11 source coverage differs")
-    frontier=read(ROOT/run["next_backward_frontier"])["worklist"]
-    require(len({w["work_id"] for w in frontier})==len(frontier) and all(latest[w["task_id"]]["entity_id"]==w["work_id"] and
+    require(len({w["work_id"] for w in frontier})==len(frontier) and all(owners[w["task_id"]]==w["work_id"] and
             keys[w["work_id"]]==w["work_key"] and latest[w["task_id"]]["task_state"] not in TERMINAL for w in frontier),"Recursive frontier disconnected")
     coverage={k:dict(denominator=len(work_ids),states=dict(v)) for k,v in dims.items()}
     coverage.update(phase_status={**parent["coverage"]["phase_status"],**{f"P{i}":"iterated_partial" for i in range(3,7)}},
@@ -162,12 +175,6 @@ def collect(frozen, run_id=RUN):
         if run_id in ("RUN-0013","RUN-0014"):
             coverage["version_review"]=source_report["scientific_reviews"]["versions"]
             coverage["abstract_review"]=source_report["scientific_reviews"]["entities_and_abstracts"]
-    # All entity, deadline and task-type checks are finished. Reuse the current rows for the checkpoint.
-    if continuing:
-        for task in latest.values():
-            for field in ("task_id","entity_id","unknown_since_utc","deadline_at_utc","overdue","priority"):
-                del task[field]
-        cursor = latest
-    else:
-        cursor = {k:{f:t.get(f) for f in CURSOR_FIELDS} for k,t in sorted(latest.items())}
-    return count,coverage,cursor,opened
+    if not continuing:
+        latest = dict(sorted(latest.items()))
+    return count,coverage,latest,opened

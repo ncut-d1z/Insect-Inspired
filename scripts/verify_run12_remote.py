@@ -82,7 +82,7 @@ def verify(repo,ref,scratch,out,determinism, *, snapshot_path=CANDIDATE, post_pa
             entry=copy(snapshot);immutable=bound_path(entry.parent,checkpoint["task_collections"])
             copy(immutable.relative_to(root).as_posix())
             view(immutable.with_name("queues.json").relative_to(root).as_posix())
-            restored=load_checkpoint(entry)
+            restored=load_checkpoint(entry,readonly_cursors=True)
             queue=dict(task_cursors=len(restored["task_cursor_state"]),unresolved_tasks=len(restored["unresolved_tasks"]),physical_files=len(checkpoint_files(entry)))
             require(queue["task_cursors"]==checkpoint["counts"]["unique_tasks"] and queue["unresolved_tasks"]==checkpoint["counts"]["unresolved_tasks"],"Cursor set differs")
         frontier=json.loads(get(commit,run["next_backward_frontier"]))
