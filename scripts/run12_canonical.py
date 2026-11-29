@@ -65,7 +65,7 @@ def rows(start,end,*,state_path=STATE,reports=REPORTS,dataset_reader=iter_logica
     return data,inputs,paths
 
 
-def plan(start,end,*,state_path=STATE,reports=REPORTS,plans=PLANS,run_id=RUN,checkpoint=CP,canonical=CurrentCanonical,dataset_reader=iter_logical):
+def plan(start,end,*,state_path=STATE,reports=REPORTS,plans=PLANS,run_id=RUN,checkpoint=CP,canonical=CurrentCanonical,dataset_reader=iter_logical,negative_cache=None):
     plans.mkdir(exist_ok=True)
     p=plans/(label(start,end)+".json")
     if p.exists():return
@@ -81,6 +81,7 @@ def plan(start,end,*,state_path=STATE,reports=REPORTS,plans=PLANS,run_id=RUN,che
                 for r in q.get("records",[]):existing.update(x for x in (r.get("doi"),r.get("epmc"),r.get("openalex")) if x)
     existing.discard("10.1523/jneurosci.19-19-08573.1999")
     todo=defaultdict(dict);namespaces=Counter();previous=set()
+    reused_negatives={}
     for o,_,_,_,pages in data:
         for q,kind,refs,ident,positions in pages:
             for raw in refs:
@@ -89,6 +90,9 @@ def plan(start,end,*,state_path=STATE,reports=REPORTS,plans=PLANS,run_id=RUN,che
                 for k in ids:
                     provider="openalex" if k.startswith("W") else "europepmc" if k.startswith(("MED:","PPR:")) else "crossref"
                     if k in existing:previous.add(k);continue
+                    if negative_cache and (provider,k) in negative_cache:
+                        reused_negatives[provider,k]=negative_cache[provider,k]
+                        continue
                     todo[provider].setdefault(k,{"work_id":o["work_id"],"task_id":o["task_id"]})
     groups=[]
     for provider,ids in sorted(todo.items()):
@@ -105,8 +109,15 @@ def plan(start,end,*,state_path=STATE,reports=REPORTS,plans=PLANS,run_id=RUN,che
         namespaces[provider]+=len(ids)
     per_source=[[g for g in batches if g["provider"]==provider] for provider in sorted(namespaces)]
     batches=[g for wave in zip_longest(*per_source) for g in wave if g is not None]
-    write(p,dict(run_id=run_id,checkpoint_id=checkpoint,starting_index=start,next_index=end,created_at_utc=stamp(),cached_or_canonical_identifier_count=len(previous),
-             ids_to_lookup=dict(namespaces),input_receipts={x.relative_to(ROOT).as_posix():digest(x) for x in inputs},groups=batches))
+    result=dict(run_id=run_id,checkpoint_id=checkpoint,starting_index=start,next_index=end,created_at_utc=stamp(),
+                cached_or_canonical_identifier_count=len(previous),ids_to_lookup=dict(namespaces),groups=batches)
+    if negative_cache is not None:
+        result["same_run_complete_negative_lookups"]=[
+            {"source_id":provider,"identifier":key,"query_id":path.stem}
+            for (provider,key),path in sorted(reused_negatives.items())]
+        inputs.update(reused_negatives.values())
+    result["input_receipts"]={x.relative_to(ROOT).as_posix():digest(x) for x in inputs}
+    write(p,result)
     print("Identity plan",p.name,"cached",len(previous),"new identifiers",dict(namespaces),"groups",len(groups),flush=True)
 
 

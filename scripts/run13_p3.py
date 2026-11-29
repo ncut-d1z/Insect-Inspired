@@ -7,7 +7,10 @@ import json
 import subprocess
 from history_run10 import blobs
 from escalate_unknown_run7 import parts_for
-from time import monotonic
+from time import monotonic, sleep
+from run10_reference_records import token
+from run11_source_limits import private_directory
+from run12_reference_search import deferred
 
 from run12_canonical import CurrentCanonical, hydrate, label, plan, rows
 from run12_reference_search import run
@@ -64,6 +67,64 @@ def query(key, source, endpoint, params, owners, why, project, *args, cohort=Non
                    run_id=RUN, checkpoint=CP, **kwargs)
 
 
+def identity_marker(cohort):
+    return private_directory(RUN) / ("identity-readback-" + cohort + ".json")
+
+
+def confirm_identities(start, end, verified_repository):
+    if not verified_repository:
+        raise ValueError("Specify the independent native verification repository")
+    cohort = label(start, end)
+    planned = PLANS / (cohort + ".json")
+    prefix = "Q-RUN13-ID-" + cohort + "-"
+    files = sorted(OUT.glob(prefix + "*.json"))
+    with blobs(verified_repository) as get:
+        for path in [planned, *files]:
+            name = path.relative_to(ROOT).as_posix()
+            if hashlib.sha256(get("refs/verification/run13", name)).hexdigest() != digest(path):
+                raise ValueError("Independent identity readback differs: " + name)
+    present = {p.name for p in files}
+    postponed = []
+    for group in read(planned)["groups"]:
+        provider = group["provider"]
+        code = {"crossref":"CR","openalex":"OA","europepmc":"EP"}[provider]
+        name = prefix + code + "-" + token(*group["ids"]) + "-A1.json"
+        if name not in present:
+            reason = deferred(provider, private_directory(RUN))
+            if not reason:
+                raise ValueError("Unattempted identity lookup without a provider deferral: " + name)
+            postponed.append({"lookup":name, "reason":reason})
+    marker = identity_marker(cohort)
+    data = {"plan_sha256":digest(planned), "receipts":{p.name:digest(p) for p in files}, "deferred":postponed}
+    temporary = marker.with_suffix(".pending")
+    temporary.write_text(json.dumps(data), encoding="utf8")
+    temporary.replace(marker)
+    print("Verified identity inputs", cohort, len(files), "postponed", len(postponed), flush=True)
+
+
+def earlier_negative_cache(start):
+    previous = sorted(p for p in PLANS.glob("*.json") if read(p)["next_index"] <= start)
+    cache = {}
+    for planned in previous:
+        marker = identity_marker(planned.stem)
+        while not marker.exists():
+            if (marker.parent.parent / (RUN + "-sync-halt")).exists():
+                raise RuntimeError("Research paused for Git recovery")
+            sleep(3)
+        checked = read(marker)
+        if checked["plan_sha256"] != digest(planned):
+            raise ValueError("Identity plan differs from its independently verified copy")
+        for name, stamped in checked["receipts"].items():
+            path = OUT / name
+            if digest(path) != stamped:
+                raise ValueError("Prior lookup changed")
+            q = read(path)
+            if q["status"] == "success" and q.get("page_complete"):
+                for identifier in q.get("missing_identifiers", []):
+                    cache[q["source_id"],identifier] = path
+    return cache
+
+
 def apply(start, end, hooks=()):
     before = monotonic()
     data, inputs, paths = rows(start, end, state_path=STATE, reports=REPORTS)
@@ -96,6 +157,15 @@ def apply(start, end, hooks=()):
             raise ValueError("Missing or already registered review " + name)
         reviews[name] = module
         paths.update(module.input_queries())
+    for planned in PLANS.glob("*.json"):
+        recorded = read(planned)
+        if recorded["starting_index"] <= start and end <= recorded["next_index"]:
+            inputs.add(planned)
+            for row in recorded.get("same_run_complete_negative_lookups", []):
+                path = OUT / (row["query_id"] + ".json")
+                if digest(path) != recorded["input_receipts"][path.relative_to(ROOT).as_posix()]:
+                    raise ValueError("Cached missing identifier receipt changed")
+                inputs.add(path)
     ledger = Canonical(data, inputs, paths)
     coverage = ledger.register(data)
     reviewed = {name: module.register(ledger) for name, module in reviews.items()}
@@ -117,9 +187,10 @@ def apply(start, end, hooks=()):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("source","plan","hydrate","apply"))
+    parser.add_argument("action", choices=("source","plan","hydrate","confirm","apply"))
     parser.add_argument("start", type=int)
     parser.add_argument("end", type=int)
+    parser.add_argument("--verified-repository", type=Path)
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--groups", type=int, default=12)
     parser.add_argument("--hook", action="append", default=[], choices=("run13_gap_review","run13_version_reviews","run13_version_addendum","run13_insect_addendum"))
@@ -135,7 +206,10 @@ def main():
             reports=REPORTS, requester=query, dataset_reader=frozen_rows)
     elif a.action == "plan":
         plan(a.start, a.end, state_path=STATE, reports=REPORTS, plans=PLANS,
-             run_id=RUN, checkpoint=CP, canonical=Canonical, dataset_reader=frozen_rows)
+             run_id=RUN, checkpoint=CP, canonical=Canonical, dataset_reader=frozen_rows,
+             negative_cache=earlier_negative_cache(a.start))
+    elif a.action == "confirm":
+        confirm_identities(a.start, a.end, a.verified_repository)
     elif a.action == "hydrate":
         hydrate(a.start, a.end, a.offset, a.groups, plans=PLANS, run_id=RUN, requester=partial(query, cohort=label(a.start,a.end)))
     else:
