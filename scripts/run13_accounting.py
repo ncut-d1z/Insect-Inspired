@@ -1,12 +1,13 @@
 """Freeze exactly the published RUN13 parents, sources, manual evidence and recursive continuation."""
 from collections import Counter, defaultdict
 from datetime import datetime
+from hashlib import sha256
 from pathlib import Path
 from checkpoint_cp10 import require
 from escalate_unknown_run7 import git
 from partitioned_research_json import encode, put
 from search_run11_bibliography import OUT, ROOT, TEMP, digest, read, stamp
-from storage import iter_logical
+from storage import iter_logical, matching_logical
 
 RUN="RUN-0013"
 CP="CP-0015"
@@ -21,8 +22,17 @@ INSECT_ADDENDUM=REPORTS/(RUN+"-insect-addendum.json")
 AFFILIATION_ADDENDUM=REPORTS/(RUN+"-affiliation-addendum.json")
 
 
-def verify_inputs(obj,inputs):
+def verify_inputs(obj,inputs,historical,checkpoint_commit):
     for name,expected in obj.get("input_receipts",{}).items():
+        if name.startswith("temp/partitions/") and name.endswith("/"+expected+".jsonl"):
+            if name not in historical:
+                anchors=dict.fromkeys([checkpoint_commit,obj.get("before_commit")])
+                revision=next((r for r in anchors if r and git(ROOT,"ls-tree","--name-only",r,"--",name).strip()),None)
+                require(revision and sha256(git(ROOT,"cat-file","blob",revision+":"+name)).hexdigest()==expected,
+                        "Historical source partition differs "+name)
+                historical[name]=dict(commit=revision,path=name,sha256=expected)
+            require(historical[name]["sha256"]==expected,"Historical fingerprint differs "+name)
+            continue
         actual=inputs.get(name)
         if actual is None:
             actual=digest(ROOT/name)
@@ -65,14 +75,14 @@ def freeze():
     canonical={p.name:p for p in (REPORTS/(RUN+"-canonical")).glob("*.json")}
     batches={p.name:p for p in (REPORTS/(RUN+"-batches")).glob("*.json")}
     require(canonical.keys()==batches.keys() and canonical,"Outstanding or missing canonical parents")
-    stats=Counter();sources=Counter();new=[];inputs={};empty=[];count=0;side={}
+    stats=Counter();sources=Counter();new=[];inputs={};historical={};empty=[];count=0;side={}
     for key in sorted(canonical):
         raw,tx=read(batches[key]),read(canonical[key])
         end=raw["next_index"]
         require(raw["starting_index"]==tx["starting_index"]==count and tx["next_index"]==end==count+128,"Missing ordered 128-parent slice")
         require(raw["frontier_sha256"]==run["source_frontier_sha256"],"Source frontier differs")
         require([r["work_id"] for r in raw["worklist"]]==[r["work_id"] for r in tx["coverage"]]==[r["work_id"] for r in original[count:end]],"Parent order differs")
-        verify_inputs(raw,inputs);verify_inputs(tx,inputs)
+        verify_inputs(raw,inputs,historical,run["start_commit_sha"]);verify_inputs(tx,inputs,historical,run["start_commit_sha"])
         for p in (batches[key],canonical[key]):inputs[p.relative_to(ROOT).as_posix()]=digest(p)
         for parent,registered in zip(raw["worklist"],tx["coverage"],strict=True):
             returned=sum(s["rows"] for s in parent["sources"])+(parent.get("literal") or {}).get("rows",0)
@@ -88,14 +98,15 @@ def freeze():
             side[k]=v
         count=end
     plans = sorted((REPORTS/(RUN+"-identities")).glob("*.json"))
-    cursor = hits = lookups = groups = 0
+    cursor = hits = lookups = groups = negatives = 0
     for path in plans:
         plan = read(path)
         require(plan["starting_index"] == cursor and cursor < plan["next_index"] <= count, "Identity plan ranges differ")
         cursor = plan["next_index"]
-        verify_inputs(plan,inputs)
+        verify_inputs(plan,inputs,historical,run["start_commit_sha"])
         inputs[path.relative_to(ROOT).as_posix()] = digest(path)
         hits += plan["cached_or_canonical_identifier_count"]
+        negatives += len(plan.get("same_run_complete_negative_lookups",[]))
         lookups += sum(plan["ids_to_lookup"].values())
         groups += len(plan["groups"])
     require(cursor==count,"Identity plans do not cover every registered parent")
@@ -130,11 +141,14 @@ def freeze():
         entity_abstract_counts["new_publication_affiliations"]=affiliations["counts"]["new_publication_affiliations"]
         side_reports.append((AFFILIATION_ADDENDUM,affiliations))
     for p,d in side_reports:
-        inputs[p.relative_to(ROOT).as_posix()]=digest(p);verify_inputs(d,inputs)
+        inputs[p.relative_to(ROOT).as_posix()]=digest(p);verify_inputs(d,inputs,historical,run["start_commit_sha"])
     require({"run13_gap_review","run13_version_reviews"} <= set(side),"Evidence not yet registered in the canonical data")
     require(gaps["counts"]["reviewed_parents"]==310,"Incomplete inherited gap reconciliation")
     upcoming=[*original[count:],*new];upcoming.sort(key=lambda row:row["depth"])
     require(len({r["work_id"] for r in upcoming})==len({r["task_id"] for r in upcoming})==len(upcoming),"Duplicate or lost continuing task")
+    next_id=upcoming[0]["work_id"]
+    next_work,=matching_logical("works.jsonl",{"work_id":{next_id}})
+    require(next_work["work_key"]==upcoming[0]["work_key"],"Next canonical Work differs from saved cursor")
     manual=[r for r in iter_logical("manual-reviews.jsonl") if r["run_id"]==RUN]
     require(len(manual)==len({r["review_id"] for r in manual}) and len(manual)<=run["budget"]["manual_review_items"],"Manual count differs")
     q={p.stem for p in OUT.glob("Q-RUN13-*.json")}
@@ -148,10 +162,12 @@ def freeze():
                 new_registry_edges=stats["new_all_edges"],primary_queue_new_edges=stats["new_main_edges"],
                 supplementary_new_edges=stats["new_all_edges"]-stats["new_main_edges"]-gaps["counts"]["recovered_edges"],
                 new_crossdate_tasks=stats["new_version_tasks"],remaining_original_parents=len(original)-count,next_original_key=original[count]["work_key"],
-                next_frontier_count=len(upcoming),original_bibliographies_verified_complete=0,no_visible_positions=empty,
+                next_frontier_count=len(upcoming),next_title=next_work["canonical_title"],next_doi=next_work.get("doi"),
+                original_bibliographies_verified_complete=0,no_visible_positions=empty,
                 scientific_reviews=dict(gaps=gaps["counts"],entities_and_abstracts=dict(entity_abstract_counts),versions=dict(version_counts)),integration=side,source_timing=timing,
-                identity_lookup=dict(plans=len(plans),cached_or_canonical_count_within_plans=hits,identifiers_to_lookup_within_plans=lookups,groups=groups),
-                manual_review_items=len(manual),canonical_input_hashes=inputs)
+                identity_lookup=dict(plans=len(plans),cached_or_canonical_count_within_plans=hits,complete_negative_receipts_reused=negatives,
+                                     identifiers_to_lookup_within_plans=lookups,groups=groups),
+                manual_review_items=len(manual),canonical_input_hashes=inputs,historical_input_bindings=historical)
     frontier=dict(run_id=RUN,scope_id=run["scope_id"],checkpoint_id=CP,source_frontier=run["source_frontier"],source_frontier_sha256=run["source_frontier_sha256"],
                   canonical_parents=count,canonical_positions=report["canonical_positions"],remaining_original_parents=len(original)-count,
                   next_original_parent=report["next_original_key"],continuing_task_count=len(upcoming),by_depth=dict(Counter(w["depth"] for w in upcoming)),worklist=upcoming)
@@ -185,7 +201,7 @@ def narrative(study,cp,proofs):
 
 身份检索计划内，{study['identity_lookup']['cached_or_canonical_count_within_plans']:,} 个标识命中既有记录或回执，{study['identity_lookup']['identifiers_to_lookup_within_plans']:,} 个进入 {study['identity_lookup']['groups']} 个补查组。标识在每份计划内去重。按实际请求起止时间，不同来源最高有 {study['source_timing']['max_concurrent_provider_requests']} 个请求并行。工单到期维护产生 {counts['run13_deadline_task_events']:,} 条事件、{counts['run13_deadline_field_transitions']:,} 次字段变更。
 
-下一游标为 {study['next_original_key']}。含新发现文献，继续检索队列共 {study['next_frontier_count']:,} 项。P3–P6 均保持开放。
+下一篇为《{study['next_title']}》，游标键为 {study['next_original_key']}。含新发现文献，继续检索队列共 {study['next_frontier_count']:,} 项。P3–P6 均保持开放。
 
 [来源与规范计数](RUN-0013-reference-accounting.json) · [空书目复查](RUN-0013-gap-reviewed.json) · [版本证据](RUN-0013-version-reviews.json) · [续检队列](RUN-0013-next-frontier.json)
 """
