@@ -96,14 +96,17 @@ def stage_rows(stage, name, changes, additions, old_manifest, new_manifest, guar
     return dict(logical_records=count,logical_sha256=combined.hexdigest(),replacements=seen_changes,appended_ids=list(added_ids))
 
 
+def validate_records(schema, records):
+    for record in records:
+        gates.validate(schema,record)
+
+
 def prepare_dataset(stage, name, changes, additions, old_manifest, schema):
     guards = {}
     manifest = {"datasets":{}}
     if schema:
-        for pair in changes.values():
-            gates.validate(schema,pair[1])
-        for record in additions:
-            gates.validate(schema,record)
+        validate_records(schema,(pair[1] for pair in changes.values()))
+        validate_records(schema,additions)
     binding = stage_rows(stage,name,changes,additions,old_manifest,manifest,guards)
     return name,binding,manifest["datasets"],guards
 
@@ -154,8 +157,19 @@ def apply_batch(changes,adds,report,report_path,extra_outputs=None,*,allow_paral
         if stage_publisher and len(names)>1:
             from concurrent.futures import ProcessPoolExecutor
             with ProcessPoolExecutor(max_workers=min(3,len(names))) as workers:
-                jobs = [workers.submit(prepare_dataset,*arguments(name)) for name in names]
-                for job in jobs:
+                # Large Works can dominate a whole process. Validate independent groups
+                # before installing any files, retaining every original schema and check.
+                validations = []
+                for name in names:
+                    _,_,updates,rows,_,schema = arguments(name)
+                    if schema:
+                        records = [*(pair[1] for pair in updates.values()),*rows]
+                        for offset in range(0,len(records),256):
+                            validations.append(workers.submit(validate_records,schema,records[offset:offset+256]))
+                for validation in validations:
+                    validation.result()
+                files = [workers.submit(prepare_dataset,*arguments(name)[:-1],None) for name in names]
+                for job in files:
                     collect(job.result())
         else:
             for name in names:
