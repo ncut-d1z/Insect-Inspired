@@ -1,5 +1,7 @@
 """Check the published bibliography with the independent Biber parser and native Git."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import threading
 from collections import Counter, defaultdict
 import ctypes
 import hashlib
@@ -118,7 +120,17 @@ def run(parser, repo, revision, source, out, checkpoint, entries_per_part=1600):
     environment_version = subprocess.check_output([str(parser), "--version"], encoding="utf-8").strip()
     whole = None
     if os.name == "nt" and len(starts) > entries_per_part:
-        whole = whole_file_parse(parser, original, expected)
+        # Large bibliographies also require the native parser to free a deep AST.
+        # Windows reserves the stack when the worker thread starts.
+        reserved = 128 * 1024 * 1024
+        previous = threading.stack_size(reserved)
+        try:
+            with ThreadPoolExecutor(max_workers=1) as workers:
+                whole = workers.submit(whole_file_parse, parser, original, expected).result()
+        finally:
+            threading.stack_size(previous)
+        if whole is not None:
+            whole["worker_stack_bytes"] = reserved
     step = entries_per_part if whole is not None else len(starts)
     if not step or starts[0].start() != 0 or (whole and source_bytes != text.encode("utf-8")):
         raise ValueError("Expected a non-empty bibliography and canonical LF bytes for bounded round trips")

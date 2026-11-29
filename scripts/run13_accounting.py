@@ -1,0 +1,138 @@
+"""Freeze exactly the published RUN13 parents, sources, manual evidence and recursive continuation."""
+from collections import Counter, defaultdict
+from datetime import datetime
+from pathlib import Path
+from checkpoint_cp10 import require
+from escalate_unknown_run7 import git
+from partitioned_research_json import encode, put
+from search_run11_bibliography import OUT, ROOT, TEMP, digest, read, stamp
+from storage import iter_logical
+
+RUN="RUN-0013"
+CP="CP-0015"
+REPORTS=TEMP/"reports"
+STATE=TEMP/"runs"/(RUN+".json")
+ACCOUNT=REPORTS/(RUN+"-reference-accounting.json")
+FRONTIER=REPORTS/(RUN+"-next-frontier.json")
+VERSIONS=REPORTS/(RUN+"-version-reviews.json")
+GAPS=REPORTS/(RUN+"-gap-reviewed.json")
+
+
+def verify_inputs(obj,inputs):
+    for name,expected in obj.get("input_receipts",{}).items():
+        actual=inputs.get(name)
+        if actual is None:
+            actual=digest(ROOT/name)
+            inputs[name]=actual
+        require(actual==expected,"Evidence fingerprint changed "+name)
+
+
+def source_timing():
+    families=defaultdict(list)
+    outcomes=Counter()
+    for p in sorted(OUT.glob("Q-RUN13-*.json")):
+        r=read(p)
+        require(r["external_request_count"]==1 and r["run_id"]==RUN and r["query_id"]==p.stem,"Source receipt identity differs")
+        a,b=(datetime.fromisoformat(r[k]) for k in ("requested_at_utc","completed_at_utc"))
+        require(a<=b,"Invalid source clock")
+        families[r["source_id"]].append((a,b,p.stem))
+        outcomes[r["status"]]+=1
+    for provider,events in families.items():
+        events.sort()
+        for (a,b,x),(c,_,y) in zip(events,events[1:]):
+            require(b<=c and (provider!="crossref" or (c-a).total_seconds()>=1),"Provider overlap or premature request "+x+" "+y)
+    return dict(requests=sum(outcomes.values()),by_status=dict(outcomes),by_source={k:len(v) for k,v in families.items()},overlaps=0,crossref_short_intervals=0)
+
+
+def freeze():
+    require(not git(ROOT,"status","--porcelain").strip(),"Publish all input files before freeze")
+    require(not ACCOUNT.exists() and not FRONTIER.exists(),"Inspect existing immutable freeze")
+    run=read(STATE)
+    require(run["status"]=="running","Run is not open")
+    src=ROOT/run["source_frontier"]
+    require(digest(src)==run["source_frontier_sha256"],"Saved frontier changed")
+    original=read(src)["worklist"]
+    canonical={p.name:p for p in (REPORTS/(RUN+"-canonical")).glob("*.json")}
+    batches={p.name:p for p in (REPORTS/(RUN+"-batches")).glob("*.json")}
+    require(canonical.keys()==batches.keys() and canonical,"Outstanding or missing canonical parents")
+    stats=Counter();sources=Counter();new=[];inputs={};empty=[];count=0;side={}
+    for key in sorted(canonical):
+        raw,tx=read(batches[key]),read(canonical[key])
+        end=raw["next_index"]
+        require(raw["starting_index"]==tx["starting_index"]==count and tx["next_index"]==end==count+128,"Missing ordered 128-parent slice")
+        require(raw["frontier_sha256"]==run["source_frontier_sha256"],"Source frontier differs")
+        require([r["work_id"] for r in raw["worklist"]]==[r["work_id"] for r in tx["coverage"]]==[r["work_id"] for r in original[count:end]],"Parent order differs")
+        verify_inputs(raw,inputs);verify_inputs(tx,inputs)
+        for p in (batches[key],canonical[key]):inputs[p.relative_to(ROOT).as_posix()]=digest(p)
+        for parent,registered in zip(raw["worklist"],tx["coverage"],strict=True):
+            returned=sum(s["rows"] for s in parent["sources"])+(parent.get("literal") or {}).get("rows",0)
+            require(returned==sum(registered["positions"].values()),"Lost returned source position "+parent["work_key"])
+            if not returned:empty.append(dict(work_id=parent["work_id"],work_key=parent["work_key"],task_id=parent["task_id"],source_batch=batches[key].relative_to(ROOT).as_posix()))
+            sources.update(registered["positions"]);stats["unresolved"]+=sum(registered["unresolved"].values())
+            stats["new_main_edges"]+=registered["new_edges"]
+        stats.update({"new_all_works":tx["added_counts"].get("works",0),"new_all_edges":tx["added_counts"].get("citation-edges",0)})
+        stats["new_version_tasks"]+=sum(i.startswith("T-R13-CITED-") for i in tx["datasets"]["tasks"]["appended_ids"])
+        new.extend(tx["discovered_worklist"])
+        for k,v in tx.get("side_reviews",{}).items():
+            require(k not in side,"Double-counted side transaction "+k)
+            side[k]=v
+        count=end
+    versions=read(VERSIONS);gaps=read(GAPS)
+    for p,d in ((VERSIONS,versions),(GAPS,gaps)):
+        inputs[p.relative_to(ROOT).as_posix()]=digest(p);verify_inputs(d,inputs)
+    require({"run13_gap_review","run13_version_reviews"} <= set(side),"Evidence not yet registered in the canonical data")
+    require(gaps["counts"]["reviewed_parents"]==310,"Incomplete inherited gap reconciliation")
+    upcoming=[*original[count:],*new];upcoming.sort(key=lambda row:row["depth"])
+    require(len({r["work_id"] for r in upcoming})==len({r["task_id"] for r in upcoming})==len(upcoming),"Duplicate or lost continuing task")
+    manual=[r for r in iter_logical("manual-reviews.jsonl") if r["run_id"]==RUN]
+    require(len(manual)==len({r["review_id"] for r in manual}) and len(manual)<=run["budget"]["manual_review_items"],"Manual count differs")
+    q={p.stem for p in OUT.glob("Q-RUN13-*.json")}
+    require(q=={r["query_id"] for r in iter_logical("queries.jsonl") if r["checkpoint_id"]==CP},"Unregistered request")
+    when=stamp();timing=source_timing()
+    require(timing["requests"]<=run["budget"]["external_requests"],"Request budget exceeded")
+    report=dict(run_id=RUN,observed_at_utc=when,source_frontier_sha256=run["source_frontier_sha256"],canonical_parents=count,visited=count,
+                with_entries=count-len(empty),without_entries=len(empty),positions=dict(positions=sum(sources.values()),**sources),
+                canonical_positions=sum(sources.values()),resolved_positions=sum(sources.values())-stats["unresolved"],unresolved_positions=stats["unresolved"],
+                new_backward_works=stats["new_all_works"],new_backward_edges=stats["new_all_edges"],primary_queue_new_edges=stats["new_main_edges"],
+                new_crossdate_tasks=stats["new_version_tasks"],remaining_original_parents=len(original)-count,next_original_key=original[count]["work_key"],
+                next_frontier_count=len(upcoming),original_bibliographies_verified_complete=0,no_visible_positions=empty,
+                scientific_reviews=dict(gaps=gaps["counts"],versions=versions["counts"]),integration=side,source_timing=timing,
+                manual_review_items=len(manual),canonical_input_hashes=inputs)
+    frontier=dict(run_id=RUN,scope_id=run["scope_id"],checkpoint_id=CP,source_frontier=run["source_frontier"],source_frontier_sha256=run["source_frontier_sha256"],
+                  canonical_parents=count,canonical_positions=report["canonical_positions"],remaining_original_parents=len(original)-count,
+                  next_original_parent=report["next_original_key"],continuing_task_count=len(upcoming),by_depth=dict(Counter(w["depth"] for w in upcoming)),worklist=upcoming)
+    run.update(status="checkpoint_preparation",checkpoint_commit=run["start_commit_sha"],paid_spend=0,external_requests_used=timing["requests"],
+               manual_review_items_used=len(manual),source_accounting=ACCOUNT.relative_to(ROOT).as_posix(),next_backward_frontier=FRONTIER.relative_to(ROOT).as_posix(),
+               version_review_file=VERSIONS.relative_to(ROOT).as_posix(),abstract_review_file=GAPS.relative_to(ROOT).as_posix(),canonical_watermark_at_utc=when)
+    for p,obj in ((ACCOUNT,report),(FRONTIER,frontier),(STATE,run)):put(p,encode(obj)+b"\n")
+    print("Verified parents, source positions, open recursive tasks",count,report["canonical_positions"],len(upcoming),flush=True)
+
+
+def narrative(study,cp,proofs):
+    g=study["scientific_reviews"]["gaps"];v=study["scientific_reviews"]["versions"]
+    budget=read(STATE)["budget"]; counts=cp["counts"]
+    return f"""# CP-0015 研究进度
+
+本轮从 CP14 保存的《Visuomotor Ataxia》开始。每批 128 篇，证据范围为书目信息、摘要和参考文献列表。
+
+| 阶段 | 本轮成果 | 仍待处理 |
+| --- | --- | --- |
+| P3 向后书目 | 已登记 {study['canonical_parents']:,} 篇母文献，其中 {study['with_entries']:,} 篇取得条目。共 {study['canonical_positions']:,} 个来源位置，已识别 {study['resolved_positions']:,} 个目标。含继承空项复核，本轮新增 {study['new_backward_works']:,} 篇规范文献及 {study['new_backward_edges']:,} 条去重引用边。 | 新队列有 {study['without_entries']:,} 篇无可归属条目，{study['unresolved_positions']:,} 个位置身份未定。原始队列余 {study['remaining_original_parents']:,} 篇。 |
+| P4 版本复核 | 逐项核对 {v['reviewed_items']} 件，支持具体原始版次 {v['original_version_supported']} 件。 | 本次逐项复核中 {v['still_open']} 件仍未定。向后检索又产生 {study['new_crossdate_tasks']} 条跨日期复核任务。 |
+| P5 研究主体 | 核对 {g['checked_bylines']} 个署名位置和发表时登记的机构信息。 | 新确认的正式项目归属 {g['new_confirmed_projects']} 项。仅凭资助或署名字段无法确定的身份继续待查。 |
+| P6 主题证据 | 复核 {g['reviewed_abstracts']} 篇摘要，新增达到门禁的判断 {g['new_eligible_assessments']} 项。 | 全库活动评估 {counts['assessments']} 项，已达标 {counts['eligible_claims']} 项，其他事项保留待核实。 |
+
+继承的 310 篇空书目均逐项核对。另查来源的母文献 {g['alternate_lookup_parents']} 篇，取得条目的母文献 {g['recovered_parents']} 篇，来源位置 {g['recovered_positions']} 个，仍无可归属条目的 {g['remaining_empty_parents']} 篇。
+
+## 维护与同步
+
+实际请求 {study['source_timing']['requests']}/{budget['external_requests']} 次，人工复核 {study['manual_review_items']}/{budget['manual_review_items']} 项。Git 发布、工单维护和验收单独记录。全库审计错误 {proofs['cp15-data-audit.json']['error_count']} 项，警告 {proofs['cp15-data-audit.json']['warning_count']} 项。两次独立导出逐文件核对，Windows 上以 Biber 核对完整书目，并以 Chrome 和 Edge 验证离线页面。
+
+下一游标为 {study['next_original_key']}。含新发现文献，继续检索队列共 {study['next_frontier_count']:,} 项。P3–P6 均保持开放。
+
+[来源与规范计数](RUN-0013-reference-accounting.json) · [空书目复查](RUN-0013-gap-reviewed.json) · [版本证据](RUN-0013-version-reviews.json) · [续检队列](RUN-0013-next-frontier.json)
+"""
+
+
+if __name__=="__main__":
+    freeze()
