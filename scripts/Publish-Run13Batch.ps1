@@ -3,14 +3,16 @@ param(
     [Parameter(Mandatory)][string[]]$Paths,
     [Parameter(Mandatory)][string]$Message,
     [Parameter(Mandatory)][string]$VerificationRepository,
-    [scriptblock]$Prepare
+    [scriptblock]$Prepare,
+    [ValidatePattern('^RUN-[0-9]{4}$')][string]$RunId = 'RUN-0013'
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = git rev-parse --show-toplevel
 Set-Location -LiteralPath $root
 $private = git rev-parse --absolute-git-dir
-$halt = Join-Path $private 'RUN-0013-sync-halt'
+$halt = Join-Path $private ($RunId+'-sync-halt')
+$ref = 'refs/verification/run'+[int]$RunId.Substring(4)
 $mutex = [Threading.Mutex]::new($false,'Local\InsectInspiredMainRun0013')
 $locked = $false
 $committed = $false
@@ -21,7 +23,7 @@ try {
     }
     if ((git branch --show-current) -cne 'main' -or (Test-Path -LiteralPath $halt) -or @(git diff --cached --name-only).Count) {throw 'Inspect branch, sync marker or staged changes'}
     if ((git -C $VerificationRepository rev-parse --is-bare-repository) -cne 'true' -or (Test-Path -LiteralPath (Join-Path $VerificationRepository 'objects/info/alternates'))) {throw 'Independent native object store required'}
-    if ((git rev-parse HEAD) -cne (git -C $VerificationRepository rev-parse refs/verification/run13)) {throw 'Current main needs readback'}
+    if ((git rev-parse HEAD) -cne (git -C $VerificationRepository rev-parse $ref)) {throw 'Current main needs readback'}
     if ($Prepare) {& $Prepare}
     git add -A -- @Paths
     if (!@(git diff --cached --name-only).Count) {return}
@@ -31,7 +33,6 @@ try {
     $committed = $true
     $head = git rev-parse HEAD
     $tree = git rev-parse 'HEAD^{tree}'
-    $ref = 'refs/verification/run13'
     git -c maintenance.auto=false -c gc.auto=0 push --quiet origin refs/heads/main:refs/heads/main
     try {
         git -C $VerificationRepository -c http.lowSpeedTime=45 -c http.lowSpeedLimit=512 -c credential.interactive=false fetch --quiet --no-auto-maintenance --no-tags 'https://github.com/ncut-d1z/Insect-Inspired.git' ('refs/heads/main:'+$ref)
