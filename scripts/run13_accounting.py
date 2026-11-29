@@ -18,6 +18,7 @@ VERSIONS=REPORTS/(RUN+"-version-reviews.json")
 VERSION_ADDENDUM=REPORTS/(RUN+"-version-addendum.json")
 GAPS=REPORTS/(RUN+"-gap-reviewed.json")
 INSECT_ADDENDUM=REPORTS/(RUN+"-insect-addendum.json")
+AFFILIATION_ADDENDUM=REPORTS/(RUN+"-affiliation-addendum.json")
 
 
 def verify_inputs(obj,inputs):
@@ -122,6 +123,12 @@ def freeze():
         require(extra_items and len(reviewed)==len(extra_items) and seen.isdisjoint(reviewed),"Duplicate or unbound focal review")
         entity_abstract_counts.update({k:n for k,n in extra["counts"].items() if k in entity_abstract_counts})
         side_reports.append((INSECT_ADDENDUM,extra))
+    require(AFFILIATION_ADDENDUM.is_file()==("run13_affiliation_addendum" in side),"Outstanding publication affiliation supplement")
+    entity_abstract_counts["new_publication_affiliations"]=0
+    if AFFILIATION_ADDENDUM.is_file():
+        affiliations=read(AFFILIATION_ADDENDUM)
+        entity_abstract_counts["new_publication_affiliations"]=affiliations["counts"]["new_publication_affiliations"]
+        side_reports.append((AFFILIATION_ADDENDUM,affiliations))
     for p,d in side_reports:
         inputs[p.relative_to(ROOT).as_posix()]=digest(p);verify_inputs(d,inputs)
     require({"run13_gap_review","run13_version_reviews"} <= set(side),"Evidence not yet registered in the canonical data")
@@ -137,7 +144,9 @@ def freeze():
     report=dict(run_id=RUN,observed_at_utc=when,source_frontier_sha256=run["source_frontier_sha256"],canonical_parents=count,visited=count,
                 with_entries=count-len(empty),without_entries=len(empty),positions=dict(positions=sum(sources.values()),**sources),
                 canonical_positions=sum(sources.values()),resolved_positions=sum(sources.values())-stats["unresolved"],unresolved_positions=stats["unresolved"],
-                new_backward_works=stats["new_all_works"],new_backward_edges=stats["new_all_edges"],primary_queue_new_edges=stats["new_main_edges"],
+                new_backward_works=stats["new_all_works"],new_backward_edges=stats["new_main_edges"]+gaps["counts"]["recovered_edges"],
+                new_registry_edges=stats["new_all_edges"],primary_queue_new_edges=stats["new_main_edges"],
+                supplementary_new_edges=stats["new_all_edges"]-stats["new_main_edges"]-gaps["counts"]["recovered_edges"],
                 new_crossdate_tasks=stats["new_version_tasks"],remaining_original_parents=len(original)-count,next_original_key=original[count]["work_key"],
                 next_frontier_count=len(upcoming),original_bibliographies_verified_complete=0,no_visible_positions=empty,
                 scientific_reviews=dict(gaps=gaps["counts"],entities_and_abstracts=dict(entity_abstract_counts),versions=dict(version_counts)),integration=side,source_timing=timing,
@@ -164,8 +173,8 @@ def narrative(study,cp,proofs):
 | 阶段 | 本轮成果 | 仍待处理 |
 | --- | --- | --- |
 | P3 向后书目 | 已登记 {study['canonical_parents']:,} 篇母文献，其中 {study['with_entries']:,} 篇取得条目。共 {study['canonical_positions']:,} 个来源位置，已识别 {study['resolved_positions']:,} 个目标。含继承空项复核，本轮新增 {study['new_backward_works']:,} 篇规范文献及 {study['new_backward_edges']:,} 条去重引用边。 | 新队列有 {study['without_entries']:,} 篇无可归属条目，{study['unresolved_positions']:,} 个位置身份未定。原始队列余 {study['remaining_original_parents']:,} 篇。 |
-| P4 版本复核 | 逐项核对 {v['reviewed_items']} 件，支持具体原始版次 {v['original_version_supported']} 件。 | 本次逐项复核中 {v['still_open']} 件仍未定。向后检索又产生 {study['new_crossdate_tasks']} 条跨日期复核任务，版本队列计算余 {pending_versions:,} 件。 |
-| P5 研究主体 | 核对 {a['checked_bylines']} 篇的 {a['checked_byline_positions']} 个署名位置，取得 {a['deposited_affiliation_strings']} 条发表时机构字段及 {a['deposited_grant_identifiers']} 条登记资助编号。 | 新确认的正式项目归属 {a['new_confirmed_projects']} 项。仅凭资助或署名字段无法确定的身份继续待查。 |
+| P4 版本复核 | 逐项核对 {v['reviewed_items']} 件，支持具体原始版次 {v['original_version_supported']} 件。专项复查另增引文记录 {study['supplementary_new_edges']} 条。 | 本次逐项复核中 {v['still_open']} 件仍未定。向后检索又产生 {study['new_crossdate_tasks']} 条跨日期复核任务，版本队列计算余 {pending_versions:,} 件。 |
+| P5 研究主体 | 核对 {a['checked_bylines']} 篇的 {a['checked_byline_positions']} 个署名位置，取得 {a['deposited_affiliation_strings']} 条发表时机构字段及 {a['deposited_grant_identifiers']} 条登记资助编号。规范库新增发表时作者与机构关系 {a['new_publication_affiliations']} 条。 | 新确认的正式项目归属 {a['new_confirmed_projects']} 项。仅凭资助或署名字段无法确定的身份继续待查。 |
 | P6 主题证据 | 复核 {a['reviewed_abstracts']} 篇摘要，新增达到门禁的判断 {a['new_eligible_assessments']} 项。 | 全库活动评估 {counts['assessments']} 项，已达标 {counts['eligible_claims']} 项，其他事项保留待核实。 |
 
 继承的 310 篇空书目均逐项核对。另查来源的母文献 {g['alternate_lookup_parents']} 篇，取得条目的母文献 {g['recovered_parents']} 篇，来源位置 {g['recovered_positions']} 个，仍无可归属条目的 {g['remaining_empty_parents']} 篇。
