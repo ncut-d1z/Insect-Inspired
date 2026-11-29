@@ -112,8 +112,24 @@ def integrate(start, end, repository, powershell):
     prior = sorted(TRANSACTIONS.glob("*.json"))
     if report.exists() or (read(prior[-1])["next_index"] if prior else 0) != start:
         raise ValueError("Canonical cursor does not match the submitted slice")
-    ledger = Canonical(data, inputs, sources)
+    supplements = []
+    side = {}
+    supplement_report = "temp/reports/RUN-0014-gap-reviewed.json"
+    attached = any(read(p).get("side_reviews") for p in prior)
+    if not attached and subprocess.check_output(["git","ls-tree","--name-only","HEAD","--",supplement_report],cwd=ROOT).strip():
+        import run14_supplement
+        supplements, linked, lookups = run14_supplement.inputs()
+        inputs.update(linked)
+        sources.update(lookups)
+        with blobs(repository) as get:
+            for p in linked | lookups:
+                if hashlib.sha256(get("refs/verification/run14",p.relative_to(ROOT).as_posix())).hexdigest()!=digest(p):
+                    raise ValueError("Supplement has not completed independent readback: "+p.name)
+    ledger = Canonical(data + supplements, inputs, sources)
     coverage = ledger.register(data)
+    if supplements:
+        extra = ledger.register(supplements)
+        side = run14_supplement.register(ledger,extra)
     ledger.account(sources)
     additions = {k: list(v.values()) for k, v in ledger.adds.items() if v}
     record = dict(run_id=RUN, scope_id=SCOPE, checkpoint_id=CP, starting_index=start, next_index=end,
@@ -121,7 +137,7 @@ def integrate(start, end, repository, powershell):
                   coverage=coverage, discovered_worklist=ledger.new_frontier,
                   added_counts={k: len(v) for k, v in additions.items()},
                   input_receipts={p.relative_to(ROOT).as_posix(): digest(p) for p in ledger.input_paths},
-                  side_reviews={})
+                  side_reviews=side)
     publish = partial(publish_stage, start, end, baseline, repository, powershell, run_id=RUN, transactions=TRANSACTIONS)
     apply_batch(ledger.changes, additions, record, report.relative_to(ROOT).as_posix(),
                 allow_parallel_files=True, stage_publisher=publish)
