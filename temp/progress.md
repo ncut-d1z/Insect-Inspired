@@ -1,5 +1,9 @@
 # 当前研究进度
 
+## CP-0015
+
+2026-11-29T05:43:43.118644Z。P3–P6 继续开放。下一游标为 Marusic2002。[研究与缺口](reports/P3-P6-CP0015.md)
+
 ## CP-0014
 
 2026-11-29 07:03 UTC+8。已通过数据验收，P3–P6 持续开放。已入库 2,620 篇母文献的检索进度，下一游标为 `TempWR11c9dcfcbbeaf4c3a9cbea`。[本轮研究及缺口](reports/P3-P6-CP0014.md) · [检查点](snapshots/checkpoints/CP-0014.json)

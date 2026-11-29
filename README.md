@@ -689,7 +689,7 @@ P1 还必须执行以下受控正/反例测试，不将虚构测试数据写入�
 
 ## 10. 路线图及门禁
 
-执行状态统一记录于 [进度追踪](temp/progress.md)。最近有效检查点为 [CP-0014](temp/snapshots/checkpoints/CP-0014.json)。[本轮研究报告](temp/reports/P3-P6-CP0014.md)给出 P3–P6 的实质成果、来源缺口和继续检索的游标。CP-0013 保留为 invalid 历史。
+执行状态统一记录于 [进度追踪](temp/progress.md)。最近有效检查点为 [CP-0015](temp/snapshots/checkpoints/CP-0015.json)。[本轮报告](temp/reports/P3-P6-CP0015.md)记录研究成果、来源缺口及续检游标。
 
 | 阶段 | 输入 | 任务及验收产物 | 门禁 |
 | --- | --- | --- | --- |
