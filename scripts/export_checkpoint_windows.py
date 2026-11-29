@@ -23,7 +23,7 @@ def export_files(output):
     return list(dict.fromkeys(names))
 
 
-def generate(output, checkpoint):
+def generate(output, checkpoint, checkpoint_file=None):
     output = output.resolve()
     require(not output.is_relative_to(ROOT) and not output.exists(), "Use a fresh external output directory")
     output.mkdir(parents=True)
@@ -33,6 +33,8 @@ def generate(output, checkpoint):
         ["render_html.py", "--base", ROOT / "temp", "--output", output / "ref.html",
          "--checkpoint", checkpoint, "--summary-output", output / "html-summary.json"],
     ]
+    if checkpoint_file is not None:
+        commands[1].extend(["--checkpoint-file", checkpoint_file])
     for command in commands:
         with (output / (command[0] + ".log")).open("wb") as log:
             subprocess.run([sys.executable, "-B", "-X", "utf8", ROOT / "scripts" / command[0], *command[1:]],

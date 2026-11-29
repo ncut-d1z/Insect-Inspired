@@ -145,7 +145,7 @@ def source_actions(base, works, assessments, versions, tasks, checkpoint):
     return next_actions(tasks, owners, instant(stamp))
 
 
-def logical_actions(base, works, assessments, checkpoint):
+def logical_actions(base, works, assessments, checkpoint, checkpoint_file=None):
     owners = task_owners(works, assessments, iter_logical("versions.jsonl", base))
     latest, closed = {}, set()
     for t in iter_logical("tasks.jsonl", base):
@@ -157,8 +157,11 @@ def logical_actions(base, works, assessments, checkpoint):
             closed.discard(tid)
     def last_events():
         return (t for t in iter_logical("tasks.jsonl", base) if latest[t["task_id"]] == t["event_sequence"])
-    cp_file = base / "snapshots/checkpoints" / (checkpoint + ".json")
-    stamp = json.loads(cp_file.read_bytes()).get("created_at_utc") if re.fullmatch(r"CP-\d{4,}",checkpoint) and cp_file.is_file() else None
+    cp_file = checkpoint_file or base / "snapshots/checkpoints" / (checkpoint + ".json")
+    snapshot = json.loads(cp_file.read_bytes()) if checkpoint_file or (re.fullmatch(r"CP-\d{4,}", checkpoint) and cp_file.is_file()) else {}
+    if checkpoint_file and (snapshot.get("checkpoint_id") != checkpoint or not snapshot.get("created_at_utc")):
+        raise ValueError("Checkpoint identity or time differs")
+    stamp = snapshot.get("created_at_utc")
     if not stamp:
         stamp = max((t.get("updated_at_utc") or "" for t in last_events()), default="")
     return ranked_actions(((t["task_id"], t) for t in last_events()), owners, instant(stamp), closed.__contains__)
@@ -288,7 +291,7 @@ def publish(directory, files):
             raise
 
 
-def generate(base, output, checkpoint=None):
+def generate(base, output, checkpoint=None, checkpoint_file=None):
     base, output = Path(base), Path(output)
     if output.name.casefold() == "misc.html":
         raise ValueError("Topic and U00 output paths must differ")
@@ -312,7 +315,7 @@ def generate(base, output, checkpoint=None):
         tasks = {t["task_id"]: t.get("checkpoint_id") for t in iter_logical("tasks.jsonl", base)}
         checkpoint = max((c for c in tasks.values() if c), default="未记录")
         del tasks
-    actions = logical_actions(base, misc_works, assessment_rows, checkpoint)
+    actions = logical_actions(base, misc_works, assessment_rows, checkpoint, checkpoint_file)
     topics = make_payload([w for w in works if w["work_key"] in union], checkpoint, groups=groups)
     misc = make_payload(misc_works, checkpoint, actions=actions)
     dest = output.parent
@@ -334,9 +337,10 @@ if __name__ == "__main__":
     parser.add_argument("--base", type=Path, default=TEMP)
     parser.add_argument("--output", type=Path, default=ROOT/"ref.html")
     parser.add_argument("--checkpoint")
+    parser.add_argument("--checkpoint-file", type=Path)
     parser.add_argument("--summary-output", type=Path)
     args = parser.parse_args()
-    result = generate(args.base, args.output, args.checkpoint)
+    result = generate(args.base, args.output, args.checkpoint, args.checkpoint_file)
     if args.summary_output:
         write_file(args.summary_output, (compact(result)+"\n").encode())
     print(compact(result))

@@ -77,10 +77,10 @@ def exports(out, *, checkpoint=CP, candidate_file=CANDIDATE):
     candidate=read(ROOT/candidate_file);subject=digest(ROOT/candidate_file)
     require(candidate["status"]=="invalid" and candidate["checkpoint_id"]==checkpoint and candidate["validation_results"]["state"]=="pending","Different candidate")
     first=out/"first";second=out/"independent"
-    a=generate(first,checkpoint)
+    a=generate(first,checkpoint,ROOT/candidate_file)
     require(all(0<v["bytes"]<100*1024**2 for v in a.values()),"Oversize ordinary Git file")
     put(out/"first-files.json",encode(dict(status="first_generation",checkpoint_id=checkpoint,candidate_sha256=subject,artifacts=a))+b"\n")
-    b=generate(second,checkpoint)
+    b=generate(second,checkpoint,ROOT/candidate_file)
     require(a==b,"Independent deterministic exports differ")
     for name in ("research_entities.json","citation_graph.json"):
         path=Path("temp/exports")/name

@@ -87,6 +87,9 @@ def seal(qa):
     until = datetime.fromisoformat(run["started_at_utc"])+timedelta(hours=run["budget"]["wall_clock_hours"])
     cp = load_checkpoint(ROOT/SNAP)
     require(cp["coverage"]["unknown_review"]["unupgraded_overdue_tasks"]==0,"Due field review maintenance is pending")
+    next_due = cp["coverage"]["unknown_review"]["next_deadline_utc"]
+    if next_due:
+        until = min(until, datetime.fromisoformat(next_due))
     now = stamp()
     files = {TEMP/"validation"/k:encode(v)+b"\n" for k,v in proofs.items()}
     files[REPORT] = narrative(study,cp,proofs).encode()
@@ -110,7 +113,7 @@ def seal(qa):
     names=(tracked|{p.relative_to(ROOT).as_posix() for p in files})-{SNAP.as_posix(),POST}
     cp["artifact_hashes"]={n:sha(files[ROOT/n]) if ROOT/n in files else digest(ROOT/n) for n in sorted(names)}
     validate_checkpoint(ROOT,cp)
-    require(datetime.now(timezone.utc)<until,"Formal validation reached the clock budget")
+    require(datetime.now(timezone.utc)<until,"Time budget or next task deadline reached before formal validation")
     for p,data in files.items():put(p,data)
     write_checkpoint(ROOT/SNAP,cp)
     require(read(ROOT/SNAP)["task_collections_sha256"]==public["task_collections_sha256"] and
@@ -125,10 +128,11 @@ if __name__=="__main__":
     parser.add_argument("--kind",choices=("candidate","export-parts","exports"))
     parser.add_argument("--group",type=int)
     parser.add_argument("--repo",type=Path)
+    parser.add_argument("--candidate-file",type=Path,default=SNAP)
     parser.add_argument("--output",type=Path)
     a=parser.parse_args();directory=a.directory.resolve()
     if a.action=="prepare":prepare(directory)
-    elif a.action=="exports":exports(directory,checkpoint=CP,candidate_file=SNAP)
+    elif a.action=="exports":exports(directory,checkpoint=CP,candidate_file=a.candidate_file)
     elif a.action=="audit":data_audit(directory/"data-audit.json",directory/"schema-parts.json",directory/"staged-exports.sha256",candidate=ROOT/SNAP,state_file=STATE)
     elif a.action=="verify":verify(a.repo.resolve(),"refs/verification/run13",directory.parent,a.output.resolve(),directory/"determinism.json",snapshot_path=SNAP,post_path=POST,checkpoint_id=CP,run_id=RUN)
     elif a.action=="seal":seal(directory)
