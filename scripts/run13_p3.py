@@ -14,7 +14,7 @@ from run12_reference_search import deferred
 
 from run12_canonical import CurrentCanonical, hydrate, label, plan, rows
 from run12_reference_search import run
-from run9_metadata_transaction import apply_batch
+from run9_metadata_transaction import apply_batch, install_files, stamp_file
 from search_run11_bibliography import OUT, ROOT, SCOPE, TEMP, digest, read, request
 
 RUN = "RUN-0013"
@@ -125,8 +125,49 @@ def earlier_negative_cache(start):
     return cache
 
 
-def apply(start, end, hooks=()):
+def install_stage(stage, start, end):
+    stage = stage.resolve(strict=True)
+    if stage.is_symlink() or stage.parent != ROOT.parent.resolve() or not stage.name.startswith("insect-deadlines-"):
+        raise ValueError("Unexpected canonical staging directory")
+    data = read(stage / "run13-install.json")
+    report_name = (TRANSACTIONS / (label(start,end) + ".json")).relative_to(ROOT).as_posix()
+    if data["report"] != report_name:
+        raise ValueError("Staging coordinates differ")
+    head = subprocess.check_output(["git","rev-parse","HEAD"], cwd=ROOT, text=True).strip()
+    subprocess.run(["git","merge-base","--is-ancestor",data["baseline"],head], cwd=ROOT, check=True)
+    # Source/code commits may advance main while this worker builds its private files.
+    # Every canonical partition and top-level input must still match the generation it read.
+    generation = ["temp/partitions",":(top,glob)temp/*.jsonl", "temp/schema.json","temp/snapshots/scope.json",
+                  STATE.relative_to(ROOT).as_posix(),TRANSACTIONS.relative_to(ROOT).as_posix()]
+    subprocess.run(["git","diff","--quiet",data["baseline"],head,"--",*generation], cwd=ROOT, check=True)
+    for name, expected in data["outputs"].items():
+        path = stage / "files" / name
+        if path.is_symlink() or not path.resolve().is_relative_to((stage / "files").resolve()) or digest(path) != expected:
+            raise ValueError("Prepared output changed: " + name)
+    record = read(stage / "files" / report_name)
+    record["before_commit"] = head
+    stamp_file(stage, report_name, record)
+    install_files(stage, set(data["deleted"]), head, data["guards"], data["protected"], list(data["outputs"]))
+
+
+def publish_stage(start, end, baseline, verified_repository, powershell, stage, deleted, _head, guards, protected, relative):
+    report_name = (TRANSACTIONS / (label(start,end) + ".json")).relative_to(ROOT).as_posix()
+    inputs = dict(report=report_name,baseline=baseline,deleted=sorted(deleted),guards=guards,protected=protected,
+                  outputs={name:digest(stage/"files"/name) for name in relative})
+    (stage / "run13-install.json").write_text(json.dumps(inputs), encoding="utf8")
+    subprocess.run([str(powershell),"-NoProfile","-NonInteractive","-File",str(ROOT / "scripts/Publish-Run13CanonicalStage.ps1"),
+                    "-Stage",str(stage),"-Start",str(start),"-End",str(end),"-VerificationRepository",str(verified_repository)],
+                   cwd=ROOT, check=True)
+
+
+def apply(start, end, hooks=(), *, verified_repository=None, powershell=None):
     before = monotonic()
+    baseline = subprocess.check_output(["git","rev-parse","HEAD"], cwd=ROOT, text=True).strip()
+    stage_publisher = None
+    if verified_repository is not None:
+        if not powershell:
+            raise ValueError("The Windows PowerShell executable is required for staged publication")
+        stage_publisher = partial(publish_stage,start,end,baseline,verified_repository,powershell)
     data, inputs, paths = rows(start, end, state_path=STATE, reports=REPORTS)
     TRANSACTIONS.mkdir(exist_ok=True)
     report = TRANSACTIONS / (label(start, end) + ".json")
@@ -139,15 +180,25 @@ def apply(start, end, hooks=()):
     paths.update(identity_receipts)
     reviews = {}
     hooks = list(hooks)
-    for supplementary in ("run13_version_addendum", "run13_insect_addendum"):
+    for supplementary in ("run13_version_addendum", "run13_version_endpoints", "run13_insect_addendum", "run13_affiliation_addendum"):
         if supplementary in hooks or any(supplementary in read(p).get("side_reviews", {}) for p in prior):
             continue
+        if supplementary == "run13_version_endpoints":
+            earlier = [read(p) for p in prior]
+            if not any("run13_version_addendum" in item.get("side_reviews", {}) for item in earlier):
+                continue
+            graph = "temp/reports/RUN-0013-version-endpoint-disposition.json"
+            if any(graph in item.get("input_receipts", {}) for item in earlier):
+                continue
+        if supplementary == "run13_affiliation_addendum":
+            if "run13_insect_addendum" not in hooks and not any("run13_insect_addendum" in read(p).get("side_reviews", {}) for p in prior):
+                continue
         module_path = "scripts/" + supplementary + ".py"
         if not subprocess.check_output(["git", "ls-tree", "--name-only", "HEAD", "--", module_path], cwd=ROOT).strip():
             continue
         from importlib import import_module
         supplement = import_module(supplementary)
-        if supplementary == "run13_version_addendum" and not getattr(supplement, "ready_for_canonical", False):
+        if supplementary in ("run13_version_addendum","run13_version_endpoints","run13_affiliation_addendum") and not getattr(supplement, "ready_for_canonical", False):
             continue
         report_path = supplement.REPORT.relative_to(ROOT).as_posix()
         if subprocess.check_output(["git", "ls-tree", "--name-only", "HEAD", "--", report_path], cwd=ROOT).strip():
@@ -181,7 +232,7 @@ def apply(start, end, hooks=()):
     assembled = monotonic()
     print("Assembled", label(start, end), "seconds", round(assembled - before, 2), flush=True)
     apply_batch(ledger.changes, {k: list(v.values()) for k,v in ledger.adds.items() if v},
-                record, report.relative_to(ROOT).as_posix(), allow_parallel_files=True)
+                record, report.relative_to(ROOT).as_posix(), allow_parallel_files=True, stage_publisher=stage_publisher)
     completed = monotonic()
     print("Registered", label(start, end), counts, "write_seconds", round(completed - assembled, 2),
           "total_seconds", round(completed - before, 2), flush=True)
@@ -189,19 +240,21 @@ def apply(start, end, hooks=()):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("source","plan","hydrate","confirm","apply"))
+    parser.add_argument("action", choices=("source","plan","hydrate","confirm","apply","prepare","install"))
     parser.add_argument("start", type=int)
     parser.add_argument("end", type=int)
     parser.add_argument("--verified-repository", type=Path)
+    parser.add_argument("--powershell", type=Path)
+    parser.add_argument("--stage", type=Path)
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--groups", type=int, default=12)
-    parser.add_argument("--hook", action="append", default=[], choices=("run13_gap_review","run13_version_reviews","run13_version_addendum","run13_insect_addendum"))
+    parser.add_argument("--hook", action="append", default=[], choices=("run13_gap_review","run13_version_reviews","run13_version_addendum","run13_version_endpoints","run13_insect_addendum","run13_affiliation_addendum"))
     a = parser.parse_args()
     queue_count = read(STATE)["queue_count"]
     if not 0 <= a.start < a.end <= queue_count:
         parser.error("Invalid saved cohort range")
     final_partial_batch = a.end == queue_count and 0 < a.end - a.start < 128
-    if a.action in ("source","apply") and (a.start % 128 or (a.end - a.start != 128 and not final_partial_batch)):
+    if a.action in ("source","apply","prepare","install") and (a.start % 128 or (a.end - a.start != 128 and not final_partial_batch)):
         parser.error("Use aligned 128-parent batches up to the actual end of the saved queue")
     if a.action == "source":
         run(a.start, a.end-a.start, run_id=RUN, checkpoint=CP, state_path=STATE,
@@ -214,6 +267,14 @@ def main():
         confirm_identities(a.start, a.end, a.verified_repository)
     elif a.action == "hydrate":
         hydrate(a.start, a.end, a.offset, a.groups, plans=PLANS, run_id=RUN, requester=partial(query, cohort=label(a.start,a.end)))
+    elif a.action == "prepare":
+        if not a.verified_repository or not a.powershell:
+            parser.error("Specify native PowerShell and the independent readback repository")
+        apply(a.start,a.end,a.hook,verified_repository=a.verified_repository,powershell=a.powershell)
+    elif a.action == "install":
+        if not a.stage:
+            parser.error("Specify the private prepared stage")
+        install_stage(a.stage,a.start,a.end)
     else:
         handoff = private_directory(RUN) / "staged-worker-boundary"
         if handoff.exists() and a.start >= int(handoff.read_text()):

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from time import monotonic
 
 from advance_review_deadlines import transaction_directory
 from escalate_unknown_run7 import CAP, IDS, encoded, git, info, parts_for, publish, require, require_clean_inputs, sha
@@ -95,8 +96,30 @@ def stage_rows(stage, name, changes, additions, old_manifest, new_manifest, guar
     return dict(logical_records=count,logical_sha256=combined.hexdigest(),replacements=seen_changes,appended_ids=list(added_ids))
 
 
-def apply_batch(changes,adds,report,report_path,extra_outputs=None,*,allow_parallel_files=False):
+def prepare_dataset(stage, name, changes, additions, old_manifest, schema):
+    guards = {}
+    manifest = {"datasets":{}}
+    if schema:
+        for pair in changes.values():
+            gates.validate(schema,pair[1])
+        for record in additions:
+            gates.validate(schema,record)
+    binding = stage_rows(stage,name,changes,additions,old_manifest,manifest,guards)
+    return name,binding,manifest["datasets"],guards
+
+
+def install_files(stage, deleted, head, guards, clean_paths, relative):
+    publish(ROOT, stage, deleted, head, guards, clean_paths=clean_paths)
+    if os.name == "nt":
+        for name in relative:
+            path = (ROOT / name).resolve()
+            require(path.is_relative_to(BASE) and path.is_file() and not path.is_symlink(), "Unexpected ACL target")
+            subprocess.run(["icacls", str(path), "/reset"], check=True, stdout=subprocess.DEVNULL)
+
+
+def apply_batch(changes,adds,report,report_path,extra_outputs=None,*,allow_parallel_files=False,stage_publisher=None):
     from copy import deepcopy
+    preparation_started = monotonic()
     require(not (ROOT/report_path).exists(),"Locate the existing transaction receipt")
     clean_paths = None
     if allow_parallel_files:
@@ -119,13 +142,24 @@ def apply_batch(changes,adds,report,report_path,extra_outputs=None,*,allow_paral
     registry=read("temp/schema.json")["x-entity-files"]
     with transaction_directory(ROOT) as stage:
         bindings={}
-        for name in sorted(set(changes)|set(adds)):
-            update=changes.get(name,{});append=adds.get(name,[])
-            schema=registry.get(name+".jsonl") or ("entity_export_relation" if name=="project-relations" else None)
-            if schema:
-                for r in [*(pair[1] for pair in update.values()),*append]:
-                    gates.validate(schema,r)
-            bindings[name]=stage_rows(stage,name,update,append,old,new,guards)
+        names = sorted(set(changes)|set(adds))
+        def arguments(name):
+            schema = registry.get(name+".jsonl") or ("entity_export_relation" if name=="project-relations" else None)
+            return stage,name,changes.get(name,{}),adds.get(name,[]),old,schema
+        def collect(result):
+            name,binding,entries,validated = result
+            bindings[name] = binding
+            new["datasets"].update(entries)
+            guards.update(validated)
+        if stage_publisher and len(names)>1:
+            from concurrent.futures import ProcessPoolExecutor
+            with ProcessPoolExecutor(max_workers=min(3,len(names))) as workers:
+                jobs = [workers.submit(prepare_dataset,*arguments(name)) for name in names]
+                for job in jobs:
+                    collect(job.result())
+        else:
+            for name in names:
+                collect(prepare_dataset(*arguments(name)))
         stamp_file(stage,"temp/partitions/manifest.json",new)
         report.update(before_commit=head,datasets=bindings,checkpoint_status="pending_validation")
         stamp_file(stage,report_path,report)
@@ -135,10 +169,10 @@ def apply_batch(changes,adds,report,report_path,extra_outputs=None,*,allow_paral
         before={p["path"] for d in old["datasets"].values() for p in d["parts"]}
         after={p["path"] for d in new["datasets"].values() for p in d["parts"]}
         relative=[p.relative_to(stage/"files").as_posix() for p in (stage/"files").rglob("*") if p.is_file()]
-        publish(ROOT,stage,{"temp/"+n for n in before-after if n.startswith("partitions/")},head,guards,clean_paths=clean_paths)
-        if os.name=="nt":
-            for name in relative:
-                p=(ROOT/name).resolve()
-                require(p.is_relative_to(BASE) and p.is_file() and not p.is_symlink(),"Unexpected ACL target")
-                subprocess.run(["icacls",str(p),"/reset"],check=True,stdout=subprocess.DEVNULL)
+        deleted = {"temp/"+n for n in before-after if n.startswith("partitions/")}
+        if stage_publisher:
+            print("Schema-validated and built", len(relative), "files", "outside_lock_seconds", round(monotonic()-preparation_started,2), flush=True)
+            stage_publisher(stage, deleted, head, guards, clean_paths, relative)
+        else:
+            install_files(stage, deleted, head, guards, clean_paths, relative)
     return bindings
