@@ -9,7 +9,7 @@ from history_run10 import blobs
 from escalate_unknown_run7 import parts_for
 from time import monotonic, sleep
 from run10_reference_records import token
-from run11_source_limits import private_directory
+from run11_source_limits import locked, private_directory
 from run12_reference_search import deferred
 
 from run12_canonical import CurrentCanonical, hydrate, label, plan, rows
@@ -125,6 +125,11 @@ def earlier_negative_cache(start):
     return cache
 
 
+def active_synchronization():
+    if (private_directory(RUN).parent / (RUN + "-sync-halt")).exists():
+        raise RuntimeError("Earlier native Git synchronization requires recovery")
+
+
 def install_stage(stage, start, end):
     stage = stage.resolve(strict=True)
     if stage.is_symlink() or stage.parent != ROOT.parent.resolve() or not stage.name.startswith("insect-deadlines-"):
@@ -151,6 +156,7 @@ def install_stage(stage, start, end):
 
 
 def publish_stage(start, end, baseline, verified_repository, powershell, stage, deleted, _head, guards, protected, relative):
+    active_synchronization()
     report_name = (TRANSACTIONS / (label(start,end) + ".json")).relative_to(ROOT).as_posix()
     inputs = dict(report=report_name,baseline=baseline,deleted=sorted(deleted),guards=guards,protected=protected,
                   outputs={name:digest(stage/"files"/name) for name in relative})
@@ -229,6 +235,7 @@ def apply(start, end, hooks=(), *, verified_repository=None, powershell=None):
                   coverage=coverage, discovered_worklist=ledger.new_frontier, added_counts=counts,
                   input_receipts={p.relative_to(ROOT).as_posix():digest(p) for p in ledger.input_paths},
                   side_reviews=reviewed)
+    active_synchronization()
     assembled = monotonic()
     print("Assembled", label(start, end), "seconds", round(assembled - before, 2), flush=True)
     apply_batch(ledger.changes, {k: list(v.values()) for k,v in ledger.adds.items() if v},
@@ -270,7 +277,19 @@ def main():
     elif a.action == "prepare":
         if not a.verified_repository or not a.powershell:
             parser.error("Specify native PowerShell and the independent readback repository")
-        apply(a.start,a.end,a.hook,verified_repository=a.verified_repository,powershell=a.powershell)
+        control = private_directory(RUN)
+        cohort = label(a.start,a.end)
+        with locked(control / ("canonical-" + cohort + ".lock")):
+            active_synchronization()
+            report = TRANSACTIONS / (cohort + ".json")
+            if report.exists():
+                with blobs(a.verified_repository) as get:
+                    raw = get("refs/verification/run13",report.relative_to(ROOT).as_posix())
+                if hashlib.sha256(raw).hexdigest() != digest(report):
+                    raise ValueError("Existing cohort differs from its independent readback")
+                print("Cohort already independently verified",cohort,flush=True)
+            else:
+                apply(a.start,a.end,a.hook,verified_repository=a.verified_repository,powershell=a.powershell)
     elif a.action == "install":
         if not a.stage:
             parser.error("Specify the private prepared stage")
