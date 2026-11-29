@@ -85,7 +85,7 @@ def parse_part(parser, folder, raw):
     return parsed.returncode, produced.read_bytes() if produced.is_file() else b"", log_bytes, diagnostics
 
 
-def run(parser, repo, revision, source, out, checkpoint, entries_per_part=1600):
+def run(parser, repo, revision, source, out, checkpoint, entries_per_part=1600, roundtrip_workers=1):
     out = out.resolve()
     if out.is_relative_to(ROOT) or out.exists():
         raise ValueError("Use a fresh external Biber output directory")
@@ -136,25 +136,28 @@ def run(parser, repo, revision, source, out, checkpoint, entries_per_part=1600):
         raise ValueError("Expected a non-empty bibliography and canonical LF bytes for bounded round trips")
     inputs, outputs, logs = hashlib.sha256(), hashlib.sha256(), hashlib.sha256()
     parts, diagnostics, keys, returncode = [], [], [], 0
-    for at in range(0, len(starts), step):
+    def roundtrip(at):
         end = min(at + step, len(starts))
         limit = starts[end].start() if end < len(starts) else len(text)
         raw = text[starts[at].start():limit].encode("utf-8") if whole else source_bytes
-        folder = out / f"part-{len(parts)+1:04}" if whole else out
-        code, produced, log_bytes, messages = parse_part(parser, folder, raw)
-        observed = ENTRY.findall(produced.decode("utf-8-sig"))
-        if code or Counter(observed) != Counter(source_keys[at:end]):
-            returncode = code or 1
-        diagnostics.extend(messages)
-        keys.extend(observed)
-        inputs.update(raw)
-        outputs.update(produced)
-        logs.update(log_bytes)
-        parts.append(dict(first_key=source_keys[at], last_key=source_keys[end-1], entries=end-at,
-                          bytes=len(raw), input_sha256=sha(raw), output_sha256=sha(produced), log_sha256=sha(log_bytes),
-                          returned_keys=len(observed), exit_code=code))
-        if whole:
-            print("Biber entries checked", end, "of", len(starts), flush=True)
+        folder = out / f"part-{at//step+1:04}" if whole else out
+        return at, end, raw, *parse_part(parser, folder, raw)
+
+    with ThreadPoolExecutor(max_workers=roundtrip_workers) as workers:
+        for at, end, raw, code, produced, log_bytes, messages in workers.map(roundtrip,range(0,len(starts),step)):
+            observed = ENTRY.findall(produced.decode("utf-8-sig"))
+            if code or Counter(observed) != Counter(source_keys[at:end]):
+                returncode = code or 1
+            diagnostics.extend(messages)
+            keys.extend(observed)
+            inputs.update(raw)
+            outputs.update(produced)
+            logs.update(log_bytes)
+            parts.append(dict(first_key=source_keys[at], last_key=source_keys[end-1], entries=end-at,
+                              bytes=len(raw), input_sha256=sha(raw), output_sha256=sha(produced), log_sha256=sha(log_bytes),
+                              returned_keys=len(observed), exit_code=code))
+            if whole:
+                print("Biber entries checked", end, "of", len(starts), flush=True)
     if inputs.hexdigest() != sha(source_bytes):
         raise ValueError("The native round trips did not cover every original input byte")
     warnings = [s for s in diagnostics if s.startswith("WARN -")]
@@ -174,7 +177,7 @@ def run(parser, repo, revision, source, out, checkpoint, entries_per_part=1600):
                   parser_exit_code=returncode, warning_count=len(warnings), warning_counts=dict(warning_types),
                   warnings=warnings, errors=[s for s in diagnostics if not s.startswith("WARN -")],
                   roundtrip_sha256=outputs.hexdigest(), parser_log_sha256=logs.hexdigest(),
-                  whole_file_parse=whole, roundtrip_parts=parts, roundtrip_input_sha256=inputs.hexdigest(),
+                  whole_file_parse=whole, roundtrip_parts=parts, roundtrip_input_sha256=inputs.hexdigest(), roundtrip_workers=roundtrip_workers,
                   case_variant_groups=variants)
     put(out / "bibtex-parse.json", encode(report) + b"\n")
     if not passed:
@@ -191,7 +194,8 @@ if __name__ == "__main__":
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--checkpoint", required=True)
     p.add_argument("--entries-per-part", type=int, default=1600)
+    p.add_argument("--roundtrip-workers", type=int, choices=(1,2), default=1)
     args = p.parse_args()
     if args.entries_per_part < 1:
         p.error("--entries-per-part must be positive")
-    run(args.biber.resolve(), args.repo, args.revision, args.source, args.output, args.checkpoint, args.entries_per_part)
+    run(args.biber.resolve(), args.repo, args.revision, args.source, args.output, args.checkpoint, args.entries_per_part, args.roundtrip_workers)
