@@ -4,6 +4,7 @@ from functools import partial
 import subprocess
 
 from run10_reference_records import token
+from run11_reference_inventory import receipt
 from run11_source_limits import private_directory
 from run12_canonical import hydrate, label, plan, rows
 from run12_reference_search import deferred, run
@@ -12,7 +13,8 @@ from run14_recursive import committed
 from run15_frontier import Canonical as PreviousCanonical
 from run15_unidentified import alternate_search
 from run9_metadata_transaction import apply_batch, install_files
-from search_run11_bibliography import ROOT, SCOPE, TEMP, digest, read, request
+from search_run11_bibliography import OUT, ROOT, SCOPE, TEMP, digest, read, request
+from storage import iter_logical, matching_logical
 
 RUN, CP = "RUN-0016", "CP-0018"
 STATE = TEMP / "runs" / f"{RUN}.json"
@@ -41,6 +43,43 @@ def query(key, *args, cohort=None, **kwargs):
 def keep_history(stage, deleted, head, guards, protected, relative):
     # Historical checkpoints refer to immutable partition paths.
     install_files(stage, set(), head, guards, protected, relative)
+
+
+def register_version_reviews(ledger, path):
+    report = read(path)
+    items = report["items"]
+    task_ids = {row["task_id"] for row in items}
+    latest = {row["task_id"]: row for row in matching_logical("tasks.jsonl", {"task_id": task_ids})}
+    ledger.latest.update(latest)
+    version_ids = {row["cited_version_id"] for row in items if row["confirmed"]}
+    versions = {row["version_id"]: row for row in iter_logical("versions.jsonl")
+                if row["version_id"] in version_ids}
+    for row in items:
+        old = latest[row["task_id"]]
+        if (old["event_sequence"] != row["previous_event"] or old["task_state"] != "needs_disambiguation"
+                or old["entity_id"] != row["citing_work_id"]):
+            raise ValueError(f"Version task changed {row['task_id']}")
+        review_id = "MR-R16-PRINT-" + token(row["task_id"])
+        ledger.add("manual-reviews", dict(review_id=review_id, run_id=RUN,
+            review_type="original_cited_version_bibliography", entity_id=old["entity_id"],
+            reviewer="Codex 书目复核", recorded_at_utc=report["reviewed_at_utc"],
+            artifact=path.relative_to(ROOT).as_posix(), notes=row["decision_zh"]))
+        state = "verified_complete" if row["confirmed"] else old["task_state"]
+        event = ledger.task(row["task_id"], old["entity_id"], old["task_type"],
+                           row["decision_zh"], state, row["evidence_queries"], source_id=old["source_id"])
+        event["supporting_record_ids"].extend(x for x in [review_id, row["occurrence_id"]]
+                                                if x not in event["supporting_record_ids"])
+        if row["confirmed"]:
+            version = versions[row["cited_version_id"]]
+            if version["work_id"] != row["cited_work_id"] or version["identifiers"]["doi"] != row["doi"]:
+                raise ValueError(f"Cited version changed {row['task_id']}")
+            event["cursor"] = None
+            event["normalized_parameters"].update(cited_manifestation=version["version_id"],
+                reviewed_target_work_id=version["work_id"], review_disposition="cited_journal_publication_supported")
+            event["supporting_record_ids"].append(version["version_id"])
+        if any(event.get(k) != old.get(k) for k in ("unknown_since_utc", "deadline_at_utc")):
+            raise ValueError(f"Original task clock changed {row['task_id']}")
+    return report["counts"]
 
 
 def register(start, end, state_path, frontier_path, queue):
@@ -75,24 +114,55 @@ def register(start, end, state_path, frontier_path, queue):
         if digest(evidence) != checksum:
             raise ValueError(f"Identity evidence changed {path}")
         inputs.add(evidence)
+    gaps = []
+    if start == 512:
+        gap_path = TEMP / "reports" / f"{RUN}-gap-attribution-input.json"
+        gap = read(gap_path)
+        inputs.add(gap_path)
+        for name, checksum in gap["input_receipts"].items():
+            evidence = ROOT / name
+            if digest(evidence) != checksum:
+                raise ValueError(f"Historical gap evidence changed {name}")
+            lookups.add(evidence)
+        for owner in gap["parents"]:
+            index = receipt(owner["index_query"])
+            ids = owner["index_ids"]
+            refs = [{"openalex": identifier} for identifier in ids]
+            page = (index, "index_ids", refs, owner["openalex"], list(range(1, len(ids) + 1)))
+            prior = {"queue_position": None, "sources": []}
+            extra = {"excluded_parent_identities": []}
+            gaps.append((owner, prior, extra, {owner["index_query"], owner["literal_query"]}, [page]))
+        versions = TEMP / "reports" / f"{RUN}-version-review-03.json"
+        inputs.add(versions)
+        for name, checksum in read(versions)["input_receipts"].items():
+            evidence = ROOT / name
+            if digest(evidence) != checksum:
+                raise ValueError(f"Cited-version evidence changed {name}")
+            inputs.add(evidence)
+            if evidence.parent == OUT and evidence.name.startswith("Q-RUN16-"):
+                lookups.add(evidence)
     for p in inputs | lookups:
         rel = p.relative_to(ROOT).as_posix()
         local = subprocess.check_output(["git", "hash-object", str(p)], cwd=ROOT)
         remote = subprocess.check_output(["git", "rev-parse", f"origin/main:{rel}"], cwd=ROOT)
         if local != remote:
             raise ValueError(f"Evidence not synchronized {rel}")
-    ledger = Canonical(data, inputs, lookups)
+    ledger = Canonical(data + gaps, inputs, lookups)
     coverage = ledger.register(data)
+    supplemental_coverage = ledger.register(gaps)
     side_reviews = {}
     if focal_name:
         side_reviews[focal_name] = register_abstracts(ledger, report_path=focal,
             primary=read(focal)["primary"], run_id=RUN, id_prefix="R16")
+    if start == 512:
+        side_reviews["versions"] = register_version_reviews(ledger, versions)
     ledger.account(lookups)
     additions = {k: list(v.values()) for k, v in ledger.adds.items() if v}
     counts = {k: len(v) for k, v in additions.items()}
     report = dict(run_id=RUN, scope_id=SCOPE, checkpoint_id=CP, starting_index=start,
                   next_index=end, next_original_parent=queue[end] if end < len(queue) else None,
                   created_at_utc=ledger.now, source_frontier=frontier_path, coverage=coverage,
+                  supplemental_coverage=supplemental_coverage,
                   discovered_worklist=ledger.new_frontier, added_counts=counts, side_reviews=side_reviews,
                   input_receipts={p.relative_to(ROOT).as_posix(): digest(p) for p in ledger.input_paths})
     print("Canonical additions", counts, flush=True)
