@@ -1,5 +1,6 @@
 """Build, validate and stage a RUN12 checkpoint using its frozen registry and complete recursive queue."""
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import gc
 from pathlib import Path
 
@@ -78,10 +79,20 @@ def exports(out, *, checkpoint=CP, candidate_file=CANDIDATE, second_directory=No
     require(candidate["status"]=="invalid" and candidate["checkpoint_id"]==checkpoint and candidate["validation_results"]["state"]=="pending","Different candidate")
     first=out/"first";second=second_directory.resolve() if second_directory else out/"independent"
     require(second!=first and not second.is_relative_to(first) and not first.is_relative_to(second),"Independent outputs must be distinct")
-    a=generate(first,checkpoint,ROOT/candidate_file)
-    require(all(0<v["bytes"]<100*1024**2 for v in a.values()),"Oversize ordinary Git file")
-    put(out/"first-files.json",encode(dict(status="first_generation",checkpoint_id=checkpoint,candidate_sha256=subject,artifacts=a))+b"\n")
-    b=generate(second,checkpoint,ROOT/candidate_file)
+    def save_first():
+        artifacts=generate(first,checkpoint,ROOT/candidate_file)
+        require(all(0<v["bytes"]<100*1024**2 for v in artifacts.values()),"Oversize ordinary Git file")
+        put(out/"first-files.json",encode(dict(status="first_generation",checkpoint_id=checkpoint,candidate_sha256=subject,artifacts=artifacts))+b"\n")
+        return artifacts
+    if second_directory is None:
+        a=save_first()
+        b=generate(second,checkpoint,ROOT/candidate_file)
+    else:
+        # Each process rebuilds from the frozen research ledgers on its own volume.
+        with ProcessPoolExecutor(max_workers=1) as worker:
+            independent=worker.submit(generate,second,checkpoint,ROOT/candidate_file)
+            a=save_first()
+            b=independent.result()
     require(a==b,"Independent deterministic exports differ")
     for name in ("research_entities.json","citation_graph.json"):
         path=Path("temp/exports")/name

@@ -108,7 +108,7 @@ def apply():
         external_requests_used=actual,manual_review_items_used=allmanual,paid_spend=0)
     if allmanual==state["budget"]["manual_review_items"]:
         last_manual=read(REP/(RUN+"-course-reviews.json"))["reviewed_at_utc"]
-        state.update(research_activity="paused_budget",research_stop_reason="manual_review_limit",
+        state.update(status="paused_budget",research_activity="paused_budget",research_stop_reason="manual_review_limit",
                      last_manual_review_utc=last_manual,formal_validation="pending",closure=False)
         study["research_activity"]="paused_budget"
         study["budget_stop_reason"]="manual_review_limit"
