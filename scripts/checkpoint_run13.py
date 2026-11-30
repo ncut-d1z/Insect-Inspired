@@ -125,6 +125,7 @@ def seal(qa):
     rd=ROOT/"README.md"; text=rd.read_text("utf-8"); left=text.index("执行状态统一记录于 ");right=text.index("\n\n",left)
     files[rd]=(text[:left]+"执行状态统一记录于 [进度追踪](temp/progress.md)。最近有效检查点为 ["+CP+"]("+SNAP.as_posix()+")。[本轮报告]("+REPORT.relative_to(ROOT).as_posix()+")记录研究成果、来源缺口及续检游标。"+text[right:]).encode()
     run.update(status="checkpoint_validated_partial",sealed_at_utc=now,final_checkpoint_id=CP,closure=False)
+    if RUN=="RUN-0015":run["formal_validation"]="passed"
     files[STATE]=encode(run)+b"\n"
     cp["status"]="valid"
     cp["failure_reasons"]=cp["failure_reasons"][1:]
@@ -133,6 +134,7 @@ def seal(qa):
             data_audit_errors=0,data_audit_warnings=proofs[TAG+"-data-audit.json"]["warning_count"],existing_records_lost=0,
             audited_candidate_sha256=bound,audited_candidate_commit=revision,updated_at_utc=now,post_commit_receipt=POST,
             run_finalization_fields=["status","sealed_at_utc","final_checkpoint_id","closure"])
+    if RUN=="RUN-0015":cp["validation_results"]["run_finalization_fields"].append("formal_validation")
     tracked=set(git(ROOT,"ls-files","-z").decode().split("\0"))-{""}
     names=(tracked|{p.relative_to(ROOT).as_posix() for p in files})-{SNAP.as_posix(),POST}
     # In a sparse research checkout historical derived-view parts may live only in

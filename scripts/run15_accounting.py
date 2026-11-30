@@ -86,6 +86,12 @@ def apply():
         follow=read(later_path)
         study["maintenance"].update(followup_evaluated_at_utc=follow["launch_evaluated_at_utc"],
             followup_new_priority_events=follow["task_events_appended"],followup_linked_field_transitions=follow["corresponding_field_transitions"])
+    inactive_proof=TEMP/"validation/run15-inactive-staging-partitions.json"
+    if inactive_proof.is_file():
+        excluded=read(inactive_proof)["counts"]
+        study["maintenance"]["inactive_partitions"]={k:excluded[k] for k in (
+            "inactive_staging_files","inactive_repeated_task_events_excluded","inactive_repeated_historical_tail_rows_excluded")}
+        study["maintenance"]["inactive_partition_proof"]=inactive_proof.relative_to(ROOT).as_posix()
     study["last_canonical_readback"]=None
     proofs=sorted((TEMP/"validation").glob("run15-canonical-*-readback.json"))
     for path in proofs:
@@ -137,6 +143,9 @@ def narrative(study,cp=None,proofs=None):
     rows.append(f"启动时有 {m['startup_due']:,} 项到期，其中 {m['already_upgraded']:,} 项此前已经升级。本轮启动维护新增 {m['new_priority_events']:,} 条优先级事件、{m['linked_field_transitions']:,} 条关联字段转换。")
     if "followup_new_priority_events" in m:
         rows.append(f"运行期间另有 {m['followup_new_priority_events']:,} 项按原始时钟到期并升级，伴随 {m['followup_linked_field_transitions']:,} 条关联字段转换。")
+    if "inactive_partitions" in m:
+        p=m["inactive_partitions"]
+        rows.append(f"首次暂存留下 {p['inactive_staging_files']} 个非活动分片。逐行核对确认其中 {p['inactive_repeated_task_events_excluded']:,} 条重复工单事件和 {p['inactive_repeated_historical_tail_rows_excluded']:,} 条历史尾部记录均已排除在队列计数之外。[核对回执](../validation/run15-inactive-staging-partitions.json)")
     rows.append(f"截至本表口径，GitHub 保存实际来源请求 {s['external_requests_in_remote']}/2,000 次，已入库人工复核 {s['manual_review_items']}/200 项。研究限于书目、摘要和参考文献列表。")
     if s.get("research_activity")=="paused_budget":
         rows.append("本轮人工复核已达 200 项。来源回执、规范账本和队列已保存，后续研究从上述工单接续。")
