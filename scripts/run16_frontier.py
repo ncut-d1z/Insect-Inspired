@@ -125,15 +125,20 @@ def register(start, end, state_path, frontier_path, queue):
         if key not in names and not deferred(provider, private_directory(RUN)):
             raise ValueError(f"Missing identity receipt {key}")
     lookups.update(cohort_files)
-    focal_name = {0: "temizer", 384: "movshon", 640: "bastian"}.get(start)
+    focal_name = {0: "temizer", 384: "movshon", 640: "bastian", 768: "enriquez"}.get(start)
     if focal_name:
         focal = TEMP / "reports" / f"{RUN}-{focal_name}-review.json"
         inputs.add(focal)
-        for path, checksum in read(focal)["input_receipts"].items():
+        focal_report = read(focal)
+        evidence_only = set(focal_report.get("evidence_only_receipts", ()))
+        for path, checksum in focal_report["input_receipts"].items():
             evidence = ROOT / path
             if digest(evidence) != checksum:
                 raise ValueError(f"Focal evidence changed {path}")
-            lookups.add(evidence)
+            if path in evidence_only:
+                inputs.add(evidence)
+            else:
+                lookups.add(evidence)
     for path, checksum in read(plan_path)["input_receipts"].items():
         evidence = ROOT / path
         if digest(evidence) != checksum:
