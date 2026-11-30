@@ -19,6 +19,14 @@ REPORT = "temp/reports/RUN-0015-deadlines-applied.json"
 REVIEW_ID = re.compile(rb'"review_task_id"\s*:\s*"([^"\\]+)"')
 
 
+# CP15 logged these two bibliographic fields on their own tasks. Neither uses a
+# separate status-bearing field object in a Work or reference occurrence.
+STANDALONE_FIELDS = {
+    "T-R13-IDENT-STINKBUGS-11": "reference_occurrences.R-R13-8c062db60c5a90e726a9.cited_work_id",
+    "T-R13-PAGINATION-f500b6b06b84db52d671": "pages.end",
+}
+
+
 def hash_bytes(raw):
     return hashlib.sha256(raw).hexdigest()
 
@@ -97,10 +105,10 @@ class Dataset:
         return dict(logical_records=self.count, logical_sha256=self.hash.hexdigest(),parts=self.parts)
 
 
-def stage_maintenance(stage, cache):
-    if (stage / REPORT).exists():
+def stage_maintenance(stage, cache, *, evidence=None, inventory_path=INVENTORY, report_path=REPORT):
+    if (stage / report_path).exists():
         raise ValueError("A completed stage already exists")
-    targets, startup = input_targets(cache)
+    targets, startup = evidence if evidence is not None else input_targets(cache)
     evaluated = stamp()
     current_manifest = (ROOT/MANIFEST).read_bytes()
     manifest = json.loads(current_manifest)
@@ -179,7 +187,7 @@ def stage_maintenance(stage, cache):
     for part in task_parts[:-1]:
         ds.emit(checked_part(part),part["records"],old=part)
     last=task_parts[-1];data=bytearray(checked_part(last));n=last["records"]
-    event_count=0;seen=set();old_event_hash=hashlib.sha256();new_event_hash=hashlib.sha256()
+    event_count=0;seen=set();standalone={};old_event_hash=hashlib.sha256();new_event_hash=hashlib.sha256()
     for part in task_parts:
         for line in checked_part(part).splitlines(keepends=True):
             if b'"unknown_since_utc"' not in line:continue
@@ -187,6 +195,8 @@ def stage_maintenance(stage, cache):
             if tid not in due or t["event_sequence"]!=observed[tid][0]:continue
             if tid in seen:raise ValueError("Duplicate current task "+tid)
             seen.add(tid)
+            if tid in STANDALONE_FIELDS and t.get("field_path")==STANDALONE_FIELDS[tid] and t.get("review_task_id")==tid:
+                standalone[tid]=t["field_path"]
             event=next_event(t,evaluated);event["checkpoint_id"]=CP
             if not(event["unknown_since_utc"]==t["unknown_since_utc"] and event["deadline_at_utc"]==t["deadline_at_utc"]
                    and event["event_sequence"]==t["event_sequence"]+1 and event["overdue"] and event["priority"] in ("high","critical")):
@@ -195,7 +205,7 @@ def stage_maintenance(stage, cache):
             if data and len(data)+len(added)>CAP:
                 ds.emit(bytes(data),n,old=last);data=bytearray();n=0
             data.extend(added);n+=1;event_count+=1
-    if seen!=due or linked!=due:
+    if seen!=due or due-linked!=set(standalone) or not linked<=due:
         raise ValueError(f"Different active task and field sets: tasks={len(due)} events={len(seen)} fields={len(linked)}, examples={sorted(due-linked)[:3]}")
     ds.emit(bytes(data),n,old=last)
     records["tasks.jsonl"]=ds.entry()
@@ -205,7 +215,7 @@ def stage_maintenance(stage, cache):
     put_json(stage,MANIFEST,manifest)
     report=dict(run_id=RUN,scope_id="SCOPE-0001",target_checkpoint=CP,maintenance_only=True,
        launch_evaluated_at_utc=startup["evaluated_at_utc"],applied_event_timestamp_utc=evaluated,
-       startup_inventory=INVENTORY,startup_inventory_sha256=hash_bytes((ROOT/INVENTORY).read_bytes()),
+       startup_inventory=inventory_path,startup_inventory_sha256=hash_bytes((ROOT/inventory_path).read_bytes()),
        startup_due=startup["due_at_launch"],already_escalated_at_launch=startup["already_escalated"],
        first_escalations_due=startup["first_escalations_due"],task_events_appended=event_count,
        corresponding_field_transitions=sum(transitions.values()),unique_field_tasks=len(linked),
@@ -215,7 +225,8 @@ def stage_maintenance(stage, cache):
        original_latest_event_lines_sha256=old_event_hash.hexdigest(),new_event_lines_sha256=new_event_hash.hexdigest(),
        changed_field_parts=changed_parts,retired_partition_files=removed,
        new_works=0,new_edges=0,new_assessments=0,manual_reviews=0,external_requests=0)
-    put_json(stage,REPORT,report)
+    if standalone:report["standalone_bibliographic_field_tasks"]=standalone
+    put_json(stage,report_path,report)
     print(event_count,sum(transitions.values()),dict(counts),len(removed),flush=True)
 
 

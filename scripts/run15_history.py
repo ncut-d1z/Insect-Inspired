@@ -34,7 +34,8 @@ def verify_maintenance(get, before, commit, name, report, seen):
         require(t["checkpoint_id"]==report["target_checkpoint"] and t["task_state"] not in TERMINAL and datetime.fromisoformat(t["deadline_at_utc"])<=as_of,"Non-due priority event")
         added[tid]=(t["event_sequence"],sha(b))
         new_hash.update(b);tally["appended_rows"]+=1
-    all_due=set(added);found=set()
+    all_due=set(added);found=set();standalone={}
+    from run15_deadlines import STANDALONE_FIELDS
     for part in parts_for("tasks",old):
         for line in get(before,"temp/"+part["path"]).splitlines(keepends=True):
             if b'"unknown_since_utc"' not in line:continue
@@ -47,6 +48,8 @@ def verify_maintenance(get, before, commit, name, report, seen):
             desired=next_event(t,evaluated);desired["checkpoint_id"]=report["target_checkpoint"]
             require(sha(encoded(desired))==digest,"Task identity, original clock or unrelated property changed")
             old_hash.update(line);found.add(tid)
+            if tid in STANDALONE_FIELDS and t.get("field_path")==STANDALONE_FIELDS[tid] and t.get("review_task_id")==tid:
+                standalone[tid]=t["field_path"]
     require(found==all_due and len(added)==report["task_events_appended"] and old_hash.hexdigest()==report["original_latest_event_lines_sha256"] and new_hash.hexdigest()==report["new_event_lines_sha256"],"Priority event signatures differ")
     del added,found
     changed=Counter();fields=Counter();linked=set()
@@ -62,7 +65,8 @@ def verify_maintenance(get, before, commit, name, report, seen):
                     field["status"]="unknown_review_required";linked.add(tid);marked+=1
             require(marked and obj==after,"Maintenance changed an unrelated entity field in "+ds)
             fields[ds+".jsonl"]+=marked;changed[ds+".jsonl"]+=1;tally["changed_rows"]+=1
-    require(linked==all_due and dict(changed)==report["changed_records_by_dataset"] and dict(fields)==report["fields_by_dataset"],"Maintenance field-to-task correspondence changed")
+    require(standalone==report.get("standalone_bibliographic_field_tasks",{}) and linked.isdisjoint(standalone)
+            and linked|standalone.keys()==all_due and dict(changed)==report["changed_records_by_dataset"] and dict(fields)==report["fields_by_dataset"],"Maintenance field-to-task correspondence changed")
     paths=set(git(ROOT,"diff","--name-only","--no-renames",before,commit,"--",*CANONICAL).decode().splitlines())
     require(paths<=permitted,"Unreported maintenance path")
     return tally
