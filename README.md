@@ -689,7 +689,7 @@ P1 还必须执行以下受控正/反例测试，不将虚构测试数据写入�
 
 ## 10. 路线图及门禁
 
-执行状态统一记录于 [进度追踪](temp/progress.md)。最近有效检查点为 [CP-0015](temp/snapshots/checkpoints/CP-0015.json)。[CP-0016](temp/reports/P3-P6-CP0016.md) 和 [CP-0017](temp/reports/P3-P6-CP0017.md) 保存已归档的研究增量。下一轮从 [RUN-0015 续研队列](temp/reports/RUN-0015-next-frontier.json) 的 Temizer2015 继续。
+执行状态统一记录于 [进度追踪](temp/progress.md)。最近有效检查点为 [CP-0015](temp/snapshots/checkpoints/CP-0015.json)。[CP-0016](temp/reports/P3-P6-CP0016.md) 和 [CP-0017](temp/reports/P3-P6-CP0017.md) 保存已归档的研究增量。当前从 [RUN-0016 续研队列](temp/reports/RUN-0016-next-frontier.json) 的下一未入库工单继续。
 
 | 阶段 | 输入 | 任务及验收产物 | 门禁 |
 | --- | --- | --- | --- |
