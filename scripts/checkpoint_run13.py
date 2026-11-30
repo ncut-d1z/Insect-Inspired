@@ -135,13 +135,23 @@ def seal(qa):
             run_finalization_fields=["status","sealed_at_utc","final_checkpoint_id","closure"])
     tracked=set(git(ROOT,"ls-files","-z").decode().split("\0"))-{""}
     names=(tracked|{p.relative_to(ROOT).as_posix() for p in files})-{SNAP.as_posix(),POST}
-    cp["artifact_hashes"]={n:sha(files[ROOT/n]) if ROOT/n in files else digest(ROOT/n) for n in sorted(names)}
+    # In a sparse research checkout historical derived-view parts may live only in
+    # Git. Accept that route exclusively for tracked skip-worktree export entries.
+    skipped=set()
+    if RUN=="RUN-0015":
+        skipped={line[2:] for line in git(ROOT,"ls-files","-t","--","temp/exports").decode().splitlines() if line.startswith("S ")}
+    def artifact_digest(name):
+        path=ROOT/name
+        if path.is_file():return digest(path)
+        require(name in skipped and name.startswith("temp/exports/"),"Missing physical input "+name)
+        return sha(git(ROOT,"cat-file","blob",revision+":"+name))
+    cp["artifact_hashes"]={n:sha(files[ROOT/n]) if ROOT/n in files else artifact_digest(n) for n in sorted(names)}
     validate_checkpoint(ROOT,cp)
     require(datetime.now(timezone.utc)<until,"Time budget or next task deadline reached before formal validation")
     for p,data in files.items():put(p,data)
     write_checkpoint(ROOT/SNAP,cp)
     require(read(ROOT/SNAP)["task_collections_sha256"]==public["task_collections_sha256"] and
-            all(digest(ROOT/n)==h for n,h in cp["artifact_hashes"].items()) and datetime.now(timezone.utc)<until,"Inspect local seal before publication")
+            all(artifact_digest(n)==h for n,h in cp["artifact_hashes"].items()) and datetime.now(timezone.utc)<until,"Inspect local seal before publication")
     print("Sealed",CP,len(names),"files",flush=True)
 
 
@@ -153,11 +163,12 @@ if __name__=="__main__":
     parser.add_argument("--group",type=int)
     parser.add_argument("--repo",type=Path)
     parser.add_argument("--candidate-file",type=Path)
+    parser.add_argument("--second-directory",type=Path,help="Optional fresh directory on another volume for the second complete generation")
     parser.add_argument("--run-id",choices=("RUN-0013","RUN-0014","RUN-0015"),default="RUN-0013")
     parser.add_argument("--output",type=Path)
     a=parser.parse_args();configure(a.run_id);directory=a.directory.resolve()
     if a.action=="prepare":prepare(directory)
-    elif a.action=="exports":exports(directory,checkpoint=CP,candidate_file=a.candidate_file or SNAP)
+    elif a.action=="exports":exports(directory,checkpoint=CP,candidate_file=a.candidate_file or SNAP,second_directory=a.second_directory)
     elif a.action=="audit":data_audit(directory/"data-audit.json",directory/"schema-parts.json",directory/"staged-exports.sha256",candidate=ROOT/SNAP,state_file=STATE)
     elif a.action=="verify":verify(a.repo.resolve(),"refs/verification/run"+str(int(RUN[4:])),directory.parent,a.output.resolve(),directory/"determinism.json",snapshot_path=SNAP,post_path=POST,checkpoint_id=CP,run_id=RUN)
     elif a.action=="seal":seal(directory)

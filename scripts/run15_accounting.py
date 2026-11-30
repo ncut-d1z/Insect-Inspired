@@ -39,8 +39,9 @@ def apply():
         closed=sum(r["manual_reviewed"] and r["version_supported"] for r in read(REP/(RUN+"-cited-journal-issues.json"))["items"])
     closed+=sides.get("print_issue_exceptions",{}).get("ordinary_issues_confirmed",0)
     closed+=sides.get("older_issue_adjudications",{}).get("closed_tickets",0)
+    closed+=sides.get("historical_title_variants",{}).get("closed_tickets",0)
     focal=Counter()
-    for k in ("entities_and_abstracts","circuit_entities_and_abstracts"):
+    for k in ("entities_and_abstracts","circuit_entities_and_abstracts","natural_entities_and_abstracts","course_entities_and_abstracts"):
         focal.update(sides.get(k,{}))
     recovered=sides.get("original_preprint_references",{}).get("recovered_bibliographies",0)
     records=commit_files();requests=Counter();status=Counter();actual=0
@@ -63,8 +64,10 @@ def apply():
         newly_screened_inherited_tickets=screening["new_tickets_screened"],new_occurrences_checked=screening["new_occurrences_checked"],
         publisher_positions_rebound=screening["source_positions_rebound"],closed_original_version_tickets=closed,new_version_tickets=len(new_versions),
         outstanding=1757-closed+len(new_versions))
+    if "historical_title_variants" in sides:versions["historical_title_variants"]=sides["historical_title_variants"]
+    if "digital_component_pages" in sides:versions["digital_component_pages"]=sides["digital_component_pages"]
     if "older_issue_adjudications" in sides:versions["older_issue_adjudications"]=sides["older_issue_adjudications"]
-    science=dict(versions=versions,entities_and_abstracts=dict(focal),publication_awards=sides.get("publication_awards",{}),
+    science=dict(versions=versions,orcid_publication_decisions=sides.get("orcid_publication_decisions",{}),entities_and_abstracts=dict(focal),publication_awards=sides.get("publication_awards",{}),
         inherited_and_current_assessments=dict(active=72,eligible=63,fully_resolved=0,new_eligible=0,new_fully_resolved=0))
     maintenance=read(REP/(RUN+"-deadlines-applied.json")) if (REP/(RUN+"-deadlines-applied.json")).is_file() else {}
     study=dict(run_id=RUN,checkpoint_id=CP,scope_id=state["scope_id"],observed_at_utc=now,source_frontier_sha256=state["source_frontier_sha256"],
@@ -97,6 +100,14 @@ def apply():
         recovered_checkpoint_id=state["operational_start_checkpoint_id"],start_sync_gate=dict(checked_requested_commit=state["start_commit_sha"],checkpoint_sha256=digest(ROOT/parent),independent_tree=hist["tree"]),
         budget_deadline_utc=(datetime.fromisoformat(state["started_at_utc"])+timedelta(hours=state["budget"]["wall_clock_hours"])).isoformat().replace("+00:00","Z"),
         external_requests_used=actual,manual_review_items_used=allmanual,paid_spend=0)
+    if allmanual==state["budget"]["manual_review_items"]:
+        last_manual=read(REP/(RUN+"-course-reviews.json"))["reviewed_at_utc"]
+        state.update(research_activity="paused_budget",research_stop_reason="manual_review_limit",
+                     last_manual_review_utc=last_manual,formal_validation="pending",closure=False)
+        study["research_activity"]="paused_budget"
+        study["budget_stop_reason"]="manual_review_limit"
+        study["last_manual_review_utc"]=last_manual
+        ACCOUNT.write_bytes(encoded(study)+b"\n")
     STATE.write_bytes(encoded(state)+b"\n")
     print(visited,dict(adds),versions["outstanding"],len(pending),nxt["work_key"],actual,allmanual)
 def narrative(study,cp=None,proofs=None):
@@ -115,12 +126,20 @@ def narrative(study,cp=None,proofs=None):
     ]
     if g:
         rows.append(f"512 篇历史空书目均已补核，{g['outcomes']['index_does_not_report_references']} 篇能对应到目录记录，{g['outcomes']['no_unique_supported_match']} 篇尚缺唯一匹配，恢复 {g['recovered_positions']} 个位置。含本轮新增的空书目，尚有 {s['still_empty_total']} 篇未取得可见条目。")
+    if v.get("digital_component_pages"):
+        parts=v["digital_component_pages"]
+        rows.append(f"逐项核对 {parts['printed_titles']} 篇纸本与数字分件，涉及 {parts['distinct_citation_tasks']} 个施引工单。{parts['whole_page_ranges_with_exact_doi_cover']} 篇的全页段由 {parts['confirmed_component_dois']} 个 DOI 连续覆盖。另有两分件共享第 404 页。纸本与规范实体的对应继续待核实。")
+    o=s["scientific_reviews"].get("orcid_publication_decisions")
+    if o:
+        rows.append(f"逐人复核 {o['orcid_profiles']} 个 ORCID，覆盖 {o['unique_papers']} 篇论文的 {o['signed_positions_reviewed']} 个署名位置。公开作品题名与 DOI 支持 {o['exact_orcid_profile_title_and_doi_matches']} 个位置，另有 {o['additional_publisher_id_matches']} 个由出版者的 ORCID 支持。补入 {o['new_canonical_orcid_fields']} 个人物标识；{o['profiles_with_multiple_local_people']} 组内部人物编号仍待消歧。")
     if award:
         rows.append("Linander2017 的论文资助已关联到既有瑞典研究理事会项目 2014-4762。另一个资助号的两种拼写继续待核。")
     rows.append(f"启动时有 {m['startup_due']:,} 项到期，其中 {m['already_upgraded']:,} 项此前已经升级。本轮启动维护新增 {m['new_priority_events']:,} 条优先级事件、{m['linked_field_transitions']:,} 条关联字段转换。")
     if "followup_new_priority_events" in m:
         rows.append(f"运行期间另有 {m['followup_new_priority_events']:,} 项按原始时钟到期并升级，伴随 {m['followup_linked_field_transitions']:,} 条关联字段转换。")
     rows.append(f"截至本表口径，GitHub 保存实际来源请求 {s['external_requests_in_remote']}/2,000 次，已入库人工复核 {s['manual_review_items']}/200 项。研究限于书目、摘要和参考文献列表。")
+    if s.get("research_activity")=="paused_budget":
+        rows.append("本轮人工复核已达 200 项。来源回执、规范账本和队列已保存，后续研究从上述工单接续。")
     if s["last_canonical_readback"]:
         r=s["last_canonical_readback"];rows.append("最近一批规范数据已回读。提交 `"+r["commit"]+"`。 [文件哈希与计数](../"+r["path"].removeprefix("temp/")+")")
     if proofs and cp:

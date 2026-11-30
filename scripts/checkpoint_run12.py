@@ -71,12 +71,13 @@ def prepare(out):
     print("Candidate",len(files),"files",len(restored["task_cursor_state"]),"task cursors",flush=True)
 
 
-def exports(out, *, checkpoint=CP, candidate_file=CANDIDATE):
+def exports(out, *, checkpoint=CP, candidate_file=CANDIDATE, second_directory=None):
     require(not out.exists() and not out.is_relative_to(ROOT),"Use a new independent export directory")
     out.mkdir(parents=True)
     candidate=read(ROOT/candidate_file);subject=digest(ROOT/candidate_file)
     require(candidate["status"]=="invalid" and candidate["checkpoint_id"]==checkpoint and candidate["validation_results"]["state"]=="pending","Different candidate")
-    first=out/"first";second=out/"independent"
+    first=out/"first";second=second_directory.resolve() if second_directory else out/"independent"
+    require(second!=first and not second.is_relative_to(first) and not first.is_relative_to(second),"Independent outputs must be distinct")
     a=generate(first,checkpoint,ROOT/candidate_file)
     require(all(0<v["bytes"]<100*1024**2 for v in a.values()),"Oversize ordinary Git file")
     put(out/"first-files.json",encode(dict(status="first_generation",checkpoint_id=checkpoint,candidate_sha256=subject,artifacts=a))+b"\n")
