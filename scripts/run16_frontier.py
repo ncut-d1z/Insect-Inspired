@@ -125,7 +125,7 @@ def register(start, end, state_path, frontier_path, queue):
         if key not in names and not deferred(provider, private_directory(RUN)):
             raise ValueError(f"Missing identity receipt {key}")
     lookups.update(cohort_files)
-    focal_name = {0: "temizer", 384: "movshon"}.get(start)
+    focal_name = {0: "temizer", 384: "movshon", 640: "bastian"}.get(start)
     if focal_name:
         focal = TEMP / "reports" / f"{RUN}-{focal_name}-review.json"
         inputs.add(focal)
@@ -157,7 +157,9 @@ def register(start, end, state_path, frontier_path, queue):
             prior = {"queue_position": None, "sources": []}
             extra = {"excluded_parent_identities": []}
             gaps.append((owner, prior, extra, {owner["index_query"], owner["literal_query"]}, [page]))
-        versions = TEMP / "reports" / f"{RUN}-version-review-03.json"
+    version_round = {512: "03", 640: "04"}.get(start)
+    if version_round:
+        versions = TEMP / "reports" / f"{RUN}-version-review-{version_round}.json"
         inputs.add(versions)
         for name, checksum in read(versions)["input_receipts"].items():
             evidence = ROOT / name
@@ -180,7 +182,7 @@ def register(start, end, state_path, frontier_path, queue):
     if focal_name:
         side_reviews[focal_name] = register_abstracts(ledger, report_path=focal,
             primary=read(focal)["primary"], run_id=RUN, id_prefix="R16")
-    if start == 512:
+    if version_round:
         side_reviews["versions"] = register_version_reviews(ledger, versions)
     ledger.account(lookups)
     additions = {k: list(v.values()) for k, v in ledger.adds.items() if v}
