@@ -50,6 +50,8 @@ def execute(mode, start, offset=0, groups=100):
         raise ValueError("An inherited admission exception requires independent evidence")
     if mode == "source":
         run(start, end-start, run_id=RUN, checkpoint=CP, state_path=STATE, reports=REPORTS, requester=query)
+        from run15_unidentified import alternate_search
+        alternate_search(frontier["worklist"][start:end], REPORTS/(label(start,end)+".json"),query,RUN)
     elif mode == "plan":
         negatives = {}
         for path in Canonical.metadata_files("Q-RUN15-ID-"):

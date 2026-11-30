@@ -61,7 +61,13 @@ def rows(start,end,*,state_path=STATE,reports=REPORTS,dataset_reader=iter_logica
             extra={"excluded_parent_identities":[{"query_id":s["query_id"]} for s in row["sources"] if s["parent_title_conflict"]]}
             if row.get("literal"):
                 extra.update(openalex_literal_query=row["literal"]["query_id"],openalex_parent=row["literal"]["parent"])
-            data.append((owner,row,extra,attempts[wid],list(source_pages(owner,row,titles[wid],extra))))
+            source_owner=owner
+            verified=row.get("verified_bibliographic_identifiers") or {}
+            if verified:
+                if set(verified)!={"doi"} or owner.get("doi") or row["alternative_catalogue"]["decision"]!="exact_title_year_author_and_deposit":
+                    raise ValueError("Unverified additional parent DOI")
+                source_owner={**owner,**verified}
+            data.append((owner,row,extra,attempts[wid],list(source_pages(source_owner,row,titles[wid],extra))))
     if [x[0]["work_id"] for x in data]!=[o["work_id"] for o in owners]:raise ValueError("Gap in ordered input")
     return data,inputs,paths
 
