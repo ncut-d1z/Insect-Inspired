@@ -67,9 +67,11 @@ def tex(value):
     return ''.join(replacements.get(c, c) for c in str(value).replace('\r', ' ').replace('\n', ' '))
 
 
-def name_bib(author):
+def name_bib(author, *, terminal=False):
     family, given = author.get('family_name'), author.get('given_name')
     display = author.get('display_name', '')
+    if terminal and family == 'et' and given in ('al', 'al.'):
+        return 'others'
     components = (family, given) if family else (display,)
     if author.get('is_corporate') or any(
         re.search(r',|(?:^|\s)and(?:\s|$)', part, re.IGNORECASE)
@@ -79,10 +81,19 @@ def name_bib(author):
         # BibTeX byline. Keep the supplied spelling as one literal name.
         return '{' + tex(display or ' '.join(p for p in (given, family) if p)) + '}'
     if family:
-        return tex(family) + (', ' + tex(given) if given else '')
+        surname = tex(family)
+        if family.islower():
+            # Biber otherwise parses an all-lowercase family as a prefix with no surname.
+            surname = '{' + surname + '}'
+        return surname + (', ' + tex(given) if given else '')
     # Preserve the supplied name when structured components are unavailable;
     # never invent an anonymous author or infer family-name boundaries.
     return tex(display)
+
+
+def bib_names(people):
+    return ' and '.join(name_bib(person, terminal=i == len(people))
+                        for i, person in enumerate(people, 1))
 
 
 def bibliography(works, scope):
@@ -96,10 +107,10 @@ def bibliography(works, scope):
             typ = {'phd': 'phdthesis', 'masters': 'mastersthesis'}.get(w.get('degree_type'), 'misc')
         fields, prepared = {}, set()
         if w.get('authors'):
-            fields['author'] = ' and '.join(name_bib(a) for a in w['authors'])
+            fields['author'] = bib_names(w['authors'])
             prepared.add('author')
         if w.get('editors'):
-            fields['editor'] = ' and '.join(name_bib(a) for a in w['editors'])
+            fields['editor'] = bib_names(w['editors'])
             prepared.add('editor')
         fields['title'] = '{' + tex(w['canonical_title']) + '}'
         prepared.add('title')
