@@ -106,8 +106,8 @@ class Dataset:
 
 
 def stage_maintenance(stage, cache, *, evidence=None, inventory_path=INVENTORY, report_path=REPORT):
-    if (stage / report_path).exists():
-        raise ValueError("A completed stage already exists")
+    if stage.exists() and any(stage.iterdir()):
+        raise ValueError("Use a fresh output directory so failed-pass chunks cannot enter the publication inventory")
     targets, startup = evidence if evidence is not None else input_targets(cache)
     evaluated = stamp()
     current_manifest = (ROOT/MANIFEST).read_bytes()

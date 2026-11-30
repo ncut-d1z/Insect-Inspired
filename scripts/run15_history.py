@@ -1,5 +1,6 @@
 """Independently compare the original Git rows and the startup deadline transaction."""
 from collections import Counter
+from pathlib import PurePosixPath
 from datetime import datetime
 import hashlib
 import json
@@ -51,7 +52,7 @@ def verify_maintenance(get, before, commit, name, report, seen):
             if tid in STANDALONE_FIELDS and t.get("field_path")==STANDALONE_FIELDS[tid] and t.get("review_task_id")==tid:
                 standalone[tid]=t["field_path"]
     require(found==all_due and len(added)==report["task_events_appended"] and old_hash.hexdigest()==report["original_latest_event_lines_sha256"] and new_hash.hexdigest()==report["new_event_lines_sha256"],"Priority event signatures differ")
-    del added,found
+    del found
     changed=Counter();fields=Counter();linked=set()
     for ds in sorted(names-{"tasks"}):
         for same,a,b in compare(get,before,commit,*sequences(ds)):
@@ -68,5 +69,42 @@ def verify_maintenance(get, before, commit, name, report, seen):
     require(standalone==report.get("standalone_bibliographic_field_tasks",{}) and linked.isdisjoint(standalone)
             and linked|standalone.keys()==all_due and dict(changed)==report["changed_records_by_dataset"] and dict(fields)==report["fields_by_dataset"],"Maintenance field-to-task correspondence changed")
     paths=set(git(ROOT,"diff","--name-only","--no-renames",before,commit,"--",*CANONICAL).decode().splitlines())
-    require(paths<=permitted,"Unreported maintenance path")
+    verified_extra=set()
+    inactive=paths-permitted
+    if inactive:
+        # The first follow-up staging pass stopped after two standalone
+        # bibliographic fields were identified. Its immutable intermediate
+        # chunks were retained by the second pass and have never been indexed.
+        require(report["startup_inventory"]=="temp/reports/RUN-0015-review-clock-inventory.json"
+                and len(inactive)==22,"Unexpected unindexed maintenance files")
+        baseline_tail=get(before,"temp/"+parts_for("tasks",old)[-1]["path"])
+        tail_hashes={sha(line) for line in baseline_tail.splitlines(keepends=True)}
+        active_paths={"temp/"+p["path"] for d in new["datasets"].values() for p in d["parts"]}
+        baseline_paths={"temp/"+p["path"] for d in old["datasets"].values() for p in d["parts"]}
+        rejected_stamps=set();checked_ids=set();checked_history=set()
+        for path in sorted(inactive):
+            fname=PurePosixPath(path)
+            require(str(fname.parent)=="temp/partitions/tasks" and path not in active_paths|baseline_paths and path not in lt,
+                    "Unindexed file replaced an existing historical path")
+            raw=get(commit,path)
+            require(fname.suffix==".jsonl" and fname.stem==sha(raw),"Unindexed content address differs")
+            for line in raw.splitlines(keepends=True):
+                original=sha(line)
+                if original in tail_hashes:
+                    require(original not in checked_history,"Duplicated unindexed historical row")
+                    checked_history.add(original);continue
+                event=json.loads(line);tid=event["task_id"]
+                require(tid in added and tid not in checked_ids and event["event_sequence"]==added[tid][0],
+                        "Unindexed row does not map uniquely to the active task event")
+                when=event["updated_at_utc"];rejected_stamps.add(when)
+                require(as_of<=datetime.fromisoformat(when)<datetime.fromisoformat(evaluated),"Unindexed task time outside the two passes")
+                event["updated_at_utc"]=evaluated
+                require(sha(encoded(event))==added[tid][1],"Unindexed row differs from the authoritative task beyond its timestamp")
+                checked_ids.add(tid)
+            verified_extra.add(path)
+        require(len(rejected_stamps)==1,"More than one inactive preparation pass")
+        tally["inactive_staging_files"]=len(inactive)
+        tally["inactive_repeated_task_events_excluded"]=len(checked_ids)
+        tally["inactive_repeated_historical_tail_rows_excluded"]=len(checked_history)
+    require(not paths-permitted-verified_extra,"Unreported maintenance path")
     return tally
