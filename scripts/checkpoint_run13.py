@@ -101,7 +101,9 @@ def seal(qa):
     require(set(inputs)==frozen_files() and inputs==input_snapshot(ROOT,inputs) and input_digest(inputs)==public["validation_results"]["input_digest_sha256"]
             and digest(ROOT/HISTORY)==public["validation_results"]["history_sha256"],"Frozen evidence changed")
     proofs = gather(qa,public,bound,checkpoint=CP,prereadback=PRE)
-    if RUN == "RUN-0014":
+    if RUN == "RUN-0015":
+        from run15_accounting import narrative
+    elif RUN == "RUN-0014":
         from run14_accounting import narrative
     else:
         from run13_accounting import narrative
@@ -151,7 +153,7 @@ if __name__=="__main__":
     parser.add_argument("--group",type=int)
     parser.add_argument("--repo",type=Path)
     parser.add_argument("--candidate-file",type=Path)
-    parser.add_argument("--run-id",choices=("RUN-0013","RUN-0014"),default="RUN-0013")
+    parser.add_argument("--run-id",choices=("RUN-0013","RUN-0014","RUN-0015"),default="RUN-0013")
     parser.add_argument("--output",type=Path)
     a=parser.parse_args();configure(a.run_id);directory=a.directory.resolve()
     if a.action=="prepare":prepare(directory)

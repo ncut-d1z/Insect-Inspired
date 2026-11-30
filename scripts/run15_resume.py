@@ -55,6 +55,29 @@ def build():
                 run_added_counts=dict(stats),unrecovered_primary_empty_task_ids=empty),pending
 
 
+def materialize_index(index, get):
+    """Read each immutable input only through a caller-supplied filesystem or commit reader."""
+    def bound(record):
+        raw=get(record["path"])
+        if hashlib.sha256(raw).hexdigest()!=record["sha256"]:
+            raise ValueError("Changed frontier input " + record["path"])
+        rows=json.loads(raw)[record["collection"]]
+        if len(rows)!=record.get("total",record.get("count")):
+            raise ValueError("Declared source length differs")
+        return rows
+    original=index["original_queue"];rows=bound(original)[original["skip"]:]
+    for source in index["appended_queues"]:
+        rows.extend(bound(source))
+    rows.sort(key=lambda r:r["depth"])
+    checksum=hashlib.sha256()
+    for row in rows:checksum.update(encoded(row)+b"\n")
+    if (len(rows)!=index["continuing_task_count"] or checksum.hexdigest()!=index["worklist_sha256"] or
+        len({o["work_id"] for o in rows})!=len(rows) or len({o["task_id"] for o in rows})!=len(rows) or
+        (rows[0] if rows else None)!=index["next_parent"]):
+        raise ValueError("Materialized frontier failed independent verification")
+    return rows
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--write-index',action='store_true')
     p.add_argument('--materialize',type=Path);args=p.parse_args()

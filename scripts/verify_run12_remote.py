@@ -86,6 +86,9 @@ def verify(repo,ref,scratch,out,determinism, *, snapshot_path=CANDIDATE, post_pa
             queue=dict(task_cursors=len(restored["task_cursor_state"]),unresolved_tasks=len(restored["unresolved_tasks"]),physical_files=len(checkpoint_files(entry)))
             require(queue["task_cursors"]==checkpoint["counts"]["unique_tasks"] and queue["unresolved_tasks"]==checkpoint["counts"]["unresolved_tasks"],"Cursor set differs")
         frontier=json.loads(get(commit,run["next_backward_frontier"]))
+        if frontier.get("format")=="sha256-bound-breadth-first-slices-v1":
+            from run15_resume import materialize_index
+            frontier["worklist"]=materialize_index(frontier,lambda name:get(commit,name))
         require(frontier["continuing_task_count"]==len(frontier["worklist"])==checkpoint["coverage"]["backward_queue"]["work_count"]
                 and frontier["canonical_parents"]==checkpoint["coverage"]["recursive_cursor"]["canonical_parents"],"Recursive queue differs")
         if "admission_reviews" in frontier:
