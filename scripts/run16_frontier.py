@@ -61,8 +61,9 @@ def register(start, end, state_path, frontier_path, queue):
         if key not in names and not deferred(provider, private_directory(RUN)):
             raise ValueError(f"Missing identity receipt {key}")
     lookups.update(cohort_files)
-    focal = TEMP / "reports" / f"{RUN}-temizer-review.json"
-    if start == 0:
+    focal_name = {0: "temizer", 384: "movshon"}.get(start)
+    if focal_name:
+        focal = TEMP / "reports" / f"{RUN}-{focal_name}-review.json"
         inputs.add(focal)
         for path, checksum in read(focal)["input_receipts"].items():
             evidence = ROOT / path
@@ -83,8 +84,8 @@ def register(start, end, state_path, frontier_path, queue):
     ledger = Canonical(data, inputs, lookups)
     coverage = ledger.register(data)
     side_reviews = {}
-    if start == 0:
-        side_reviews["temizer"] = register_abstracts(ledger, report_path=focal,
+    if focal_name:
+        side_reviews[focal_name] = register_abstracts(ledger, report_path=focal,
             primary=read(focal)["primary"], run_id=RUN, id_prefix="R16")
     ledger.account(lookups)
     additions = {k: list(v.values()) for k, v in ledger.adds.items() if v}
