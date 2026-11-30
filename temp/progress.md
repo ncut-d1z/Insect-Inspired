@@ -1,5 +1,9 @@
 # 当前研究进度
 
+## RUN-0015 续研
+
+最近有效检查点为 CP-0015。RUN-0015 已从 CP-0016 归档的增量继续。原队列首批 128 篇已登记，新增 2,301 篇规范文献和 7,875 条引文边。首批回读时的下一篇为 Wang2017b。各批次计数和最新续研位置见[队列索引](reports/RUN-0015-next-frontier.json)，[首批回读](validation/run15-canonical-00001-00128-readback.json)保留提交号和文件 SHA-256。按索引恢复完整工单列表可运行 `python -B scripts/run15_resume.py --materialize /tmp/run15-frontier.json`。
+
 ## CP-0016
 
 2026-11-29T13:31:24.648707Z。CP-0016 已按实际预算到期归档，最近有效检查点为 CP-0015。下一游标为 Yang2003。[阶段报告](reports/P3-P6-CP0016.md)
