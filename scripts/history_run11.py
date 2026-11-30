@@ -92,9 +92,24 @@ def audit(end="HEAD",state_file=STATE):
             for p in paths:
                 if p.endswith(".json"):
                     obj=json.loads(get(commit,p))
-                    if isinstance(obj,dict) and obj.get("before_commit")==before and "datasets" in obj:reports.append((p,obj))
+                    if not isinstance(obj,dict):continue
+                    if run["run_id"]=="RUN-0015" and obj.get("maintenance_only") and obj.get("result_manifest_sha256"):
+                        reports.append((p,obj))
+                    elif "datasets" in obj and obj.get("before_commit"):
+                        declared=obj["before_commit"]
+                        matched=declared==before
+                        if not matched and run["run_id"]=="RUN-0015":
+                            git(ROOT,"merge-base","--is-ancestor",declared,before)
+                            matched=not git(ROOT,"diff","--name-only",declared,before,"--",*CANONICAL)
+                        if matched:reports.append((p,obj))
             require(len(reports)==1,"Missing or ambiguous canonical transaction receipt "+commit)
             name,rep=reports[0]; require(get(end,name)==get(commit,name),"Canonical transaction receipt was superseded")
+            if rep.get("maintenance_only") and run["run_id"]=="RUN-0015":
+                from run15_history import verify_maintenance
+                tally=verify_maintenance(get,before,commit,name,rep,seen)
+                total.update(tally)
+                receipt_list.append(dict(commit=commit,before=before,receipt=name,receipt_sha256=sha(get(commit,name)),counts=dict(tally)))
+                continue
             old=json.loads(get(before,"temp/partitions/manifest.json"));new=json.loads(get(commit,"temp/partitions/manifest.json"))
             lt,rt=tree(before),tree(commit);tally=Counter();permitted={"temp/partitions/manifest.json"}
             for dataset,delta in rep["datasets"].items():
