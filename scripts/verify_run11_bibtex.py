@@ -1,6 +1,7 @@
 """Check the published bibliography with the independent Biber parser and native Git."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 import threading
 from collections import Counter, defaultdict
 import ctypes
@@ -21,14 +22,21 @@ ENTRY = re.compile(r"^@[a-zA-Z]+\{\s*([^,\s]+),", re.MULTILINE)
 TITLE = re.compile(r"^  title = \{\{(.*)\}\},?$", re.MULTILINE)
 
 
-def whole_file_parse(parser, source, expected):
-    """Use the documented Text::BibTeX 0.88 ABI supplied by this Windows Biber build."""
-    cache = Path(subprocess.check_output([str(parser), "--cache"], encoding="utf-8").strip())
-    library = cache / "libbtparse.dll"
-    module = cache / "inc/lib/Text/BibTeX.pm"
-    if not library.is_file() or not module.is_file() or not re.search(
-            r"""our\s+\$VERSION\s*=\s*['"]0\.88['"]""", module.read_text(encoding="utf-8")):
-        return None
+def whole_file_parse(parser, source, expected, native_btparse=None):
+    """Parse the complete physical bibliography through the native btparse 0.88 ABI."""
+    if native_btparse is None:
+        cache = Path(subprocess.check_output([str(parser), "--cache"], encoding="utf-8").strip())
+        library = cache / "libbtparse.dll"
+        module = cache / "inc/lib/Text/BibTeX.pm"
+        if not library.is_file() or not module.is_file() or not re.search(
+                r"""our\s+\$VERSION\s*=\s*['"]0\.88['"]""", module.read_text(encoding="utf-8")):
+            return None
+        search_path = os.add_dll_directory(str(cache))
+        library_label = "Biber bundled Text::BibTeX 0.88"
+    else:
+        library = native_btparse.resolve(strict=True)
+        search_path = nullcontext()
+        library_label = "Independent native libbtparse / " + library.name
     pointer = ctypes.c_void_p
     api = {
         "bt_initialize": ([], None), "bt_cleanup": ([], None),
@@ -37,7 +45,7 @@ def whole_file_parse(parser, source, expected):
         "bt_free_ast": ([pointer], None),
     }
     keys = Counter()
-    with os.add_dll_directory(str(cache)):
+    with search_path:
         lib = ctypes.CDLL(str(library))
         for name, (args, result) in api.items():
             call = getattr(lib, name)
@@ -67,7 +75,7 @@ def whole_file_parse(parser, source, expected):
             os.chdir(prior)
     if keys != expected:
         raise ValueError("The complete native parse differs from the frozen Work keys")
-    return dict(tool="Biber bundled Text::BibTeX 0.88", library_sha256=sha(library.read_bytes()),
+    return dict(tool=library_label, library_sha256=sha(library.read_bytes()),
                 input_sha256=sha(source.read_bytes()), parsed_entries=sum(keys.values()), distinct_keys=len(keys))
 
 
@@ -85,7 +93,7 @@ def parse_part(parser, folder, raw):
     return parsed.returncode, produced.read_bytes() if produced.is_file() else b"", log_bytes, diagnostics
 
 
-def run(parser, repo, revision, source, out, checkpoint, entries_per_part=1600, roundtrip_workers=1):
+def run(parser, repo, revision, source, out, checkpoint, entries_per_part=1600, roundtrip_workers=1, native_btparse=None):
     out = out.resolve()
     if out.is_relative_to(ROOT) or out.exists():
         raise ValueError("Use a fresh external Biber output directory")
@@ -119,14 +127,14 @@ def run(parser, repo, revision, source, out, checkpoint, entries_per_part=1600, 
     original.write_bytes(source_bytes)
     environment_version = subprocess.check_output([str(parser), "--version"], encoding="utf-8").strip()
     whole = None
-    if os.name == "nt" and len(starts) > entries_per_part:
+    if (os.name == "nt" or native_btparse is not None) and len(starts) > entries_per_part:
         # Large bibliographies also require the native parser to free a deep AST.
         # Windows reserves the stack when the worker thread starts.
         reserved = 128 * 1024 * 1024
         previous = threading.stack_size(reserved)
         try:
             with ThreadPoolExecutor(max_workers=1) as workers:
-                whole = workers.submit(whole_file_parse, parser, original, expected).result()
+                whole = workers.submit(whole_file_parse, parser, original, expected, native_btparse).result()
         finally:
             threading.stack_size(previous)
         if whole is not None:
@@ -188,6 +196,7 @@ def run(parser, repo, revision, source, out, checkpoint, entries_per_part=1600, 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--biber", type=Path, required=True)
+    p.add_argument("--native-btparse", type=Path, help="Path to an independent libbtparse with the 0.88 ABI for a complete native parse on Linux")
     p.add_argument("--repo", type=Path, default=ROOT)
     p.add_argument("--revision", required=True)
     p.add_argument("--source", type=Path, required=True)
@@ -198,4 +207,4 @@ if __name__ == "__main__":
     args = p.parse_args()
     if args.entries_per_part < 1:
         p.error("--entries-per-part must be positive")
-    run(args.biber.resolve(), args.repo, args.revision, args.source, args.output, args.checkpoint, args.entries_per_part, args.roundtrip_workers)
+    run(args.biber.resolve(), args.repo, args.revision, args.source, args.output, args.checkpoint, args.entries_per_part, args.roundtrip_workers, args.native_btparse)
