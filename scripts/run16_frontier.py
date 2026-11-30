@@ -43,12 +43,12 @@ def keep_history(stage, deleted, head, guards, protected, relative):
     install_files(stage, set(), head, guards, protected, relative)
 
 
-def register(start, end, frontier_path, queue):
+def register(start, end, state_path, frontier_path, queue):
     TRANSACTIONS.mkdir(exist_ok=True)
     prior = sorted(TRANSACTIONS.glob("*.json"))
     if start != (read(prior[-1])["next_index"] if prior else 0):
         raise ValueError("Canonical cursor differs")
-    data, inputs, lookups = rows(start, end, state_path=STATE, reports=REPORTS)
+    data, inputs, lookups = rows(start, end, state_path=state_path, reports=REPORTS)
     cohort = label(start, end)
     plan_path = PLANS / f"{cohort}.json"
     inputs.add(plan_path)
@@ -101,7 +101,8 @@ def register(start, end, frontier_path, queue):
 
 
 def execute(mode, start):
-    state = read(STATE)
+    state_path = STATE if start < 256 else STATE.with_stem(f"{RUN}-extended")
+    state = read(state_path)
     frontier = ROOT / state["source_frontier"]
     if digest(frontier) != state["source_frontier_sha256"]:
         raise ValueError("Changed source frontier")
@@ -110,7 +111,7 @@ def execute(mode, start):
     if start < 0 or start % 128 or end <= start or end > len(queue):
         raise ValueError("Use a saved ordered 128-parent cohort")
     if mode == "source":
-        run(start, end - start, run_id=RUN, checkpoint=CP, state_path=STATE, reports=REPORTS,
+        run(start, end - start, run_id=RUN, checkpoint=CP, state_path=state_path, reports=REPORTS,
             requester=query)
         alternate_search(queue[start:end], REPORTS / f"{label(start, end)}.json", query, RUN)
     elif mode == "plan":
@@ -121,7 +122,7 @@ def execute(mode, start):
                 if receipt["status"] == "success" and receipt.get("page_complete"):
                     for identifier in receipt.get("missing_identifiers", []):
                         negatives[receipt["source_id"], identifier] = path
-        plan(start, end, state_path=STATE, reports=REPORTS, plans=PLANS, run_id=RUN, checkpoint=CP,
+        plan(start, end, state_path=state_path, reports=REPORTS, plans=PLANS, run_id=RUN, checkpoint=CP,
              canonical=Canonical, negative_cache=negatives)
     elif mode == "hydrate":
         cohort = label(start, end)
@@ -129,7 +130,7 @@ def execute(mode, start):
         hydrate(start, end, 0, groups, plans=PLANS, run_id=RUN,
                 requester=partial(query, cohort=cohort))
     else:
-        register(start, end, state["source_frontier"], queue)
+        register(start, end, state_path, state["source_frontier"], queue)
 
 
 if __name__ == "__main__":
