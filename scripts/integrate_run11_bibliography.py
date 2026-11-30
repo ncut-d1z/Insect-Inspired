@@ -178,12 +178,18 @@ class Canonical(Batch):
     def register(self,data):
         outcomes=[]
         for owner,prior,extra,attempts,pages in data:
-            wid=owner["work_id"];work=self.works[wid];versions=[v for v in self.versions if v["work_id"]==wid]
-            if len(versions)>1:
-                primary=doi(work.get("doi")) or owner.get("epmc") or owner.get("openalex")
-                versions=[v for v in versions if primary in identifiers(v)]
-            assert len(versions)==1,("Unbound bibliography registration",wid,len(versions))
-            version=versions[0];known=defaultdict(set);unresolved=Counter();positions=Counter();status=Counter();edges_added=0
+            wid=owner["work_id"];work=self.works[wid]
+            version=None
+            # A catalogue response with zero rows establishes Work-level coverage.
+            # Only an actual reference occurrence needs a unique citing manifestation.
+            if any(refs for _,_,refs,_,_ in pages):
+                versions=[v for v in self.versions if v["work_id"]==wid]
+                if len(versions)>1:
+                    primary=doi(work.get("doi")) or owner.get("epmc") or owner.get("openalex")
+                    versions=[v for v in versions if primary in identifiers(v)]
+                assert len(versions)==1,("Unbound bibliography registration",wid,len(versions))
+                version=versions[0]
+            known=defaultdict(set);unresolved=Counter();positions=Counter();status=Counter();edges_added=0
             by_source=defaultdict(list)
             for qid in sorted(attempts):by_source[receipt(qid)["source_id"]].append(qid)
             # Identify stable targets first, then resolve text-only rows against those same Works.

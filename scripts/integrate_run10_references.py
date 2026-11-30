@@ -543,7 +543,8 @@ class Batch:
 
     def queries(self,paths):
         apis={"crossref":"Crossref REST v1","europepmc":"Europe PMC REST","publisher":"bioRxiv publisher metadata","openalex":"OpenAlex REST",
-              "semantic_scholar":"Semantic Scholar Academic Graph v1","ror":"Research Organization Registry v2"}
+              "semantic_scholar":"Semantic Scholar Academic Graph v1","ror":"Research Organization Registry v2",
+              "orcid":"ORCID Public API v3.0"}
         for path in sorted(paths):
             q=read(path);qid=q["query_id"]
             if qid in self.known_queries:continue
@@ -579,6 +580,9 @@ class Batch:
                      cache_hit=False,reused_query_id=None,rerun_reason=q["reason"],coverage_note="按来源、查询及分页计数；登记条目与索引匹配分别保留。",
                      license_note="Public bibliographic metadata and reference lists only.",query_time_status=time_status,
                      recorded_at_utc=q["completed_at_utc"],queried_date=date,field_states=fs)
+            if sid=="orcid" and "retained_work_entries" in q:
+                require(q["retained_work_entries"]==len(records),"Public ORCID work selection differs from the receipt")
+                row["coverage_note"]="返回总数为 ORCID 公开作品组数。结果标识只列本次已核对的论文，保留条目数见查询回执。"
             if time_status=="unavailable_exact":
                 row.update(status="partial",verification_status="source_supported",
                            coverage_note="请求发生但原始时间与响应未保存。仅审计该请求，不认定取得任何结果。")
