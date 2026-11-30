@@ -566,6 +566,10 @@ class Batch:
             time_status=q.get("query_time_status","exact")
             date=q["requested_at_utc"][:10] if q["requested_at_utc"] else q["queried_date"]
             api=apis[sid]
+            if sid=="publisher" and "api.elifesciences.org/" in q["endpoint_or_url"]:
+                api="eLife REST article history"
+            elif sid=="publisher" and "/elifesciences/elife-article-xml/" in q["endpoint_or_url"]:
+                api="eLife archived JATS bibliography"
             if sid=="publisher" and getattr(self,"id_prefix",None)=="R11" and "api.biorxiv.org/" not in q["endpoint_or_url"]:
                 api="Publisher reference-list endpoint"
             row=dict(query_id=qid,task_id=tid,scope_id=SCOPE,checkpoint_id=getattr(self,"checkpoint",CP),entity_id=o["work_id"],source_id=sid,

@@ -102,6 +102,8 @@ def register_version_reviews(ledger, path):
             event["normalized_parameters"].update(cited_manifestation=version["version_id"],
                 reviewed_target_work_id=version["work_id"], review_disposition="cited_journal_publication_supported")
             event["supporting_record_ids"].append(version["version_id"])
+            if row.get("citing_revision"):
+                event["normalized_parameters"]["citing_revision"] = row["citing_revision"]
         if any(event.get(k) != old.get(k) for k in ("unknown_since_utc", "deadline_at_utc")):
             raise ValueError(f"Original task clock changed {row['task_id']}")
     return report["counts"]
@@ -125,7 +127,7 @@ def register(start, end, state_path, frontier_path, queue):
         if key not in names and not deferred(provider, private_directory(RUN)):
             raise ValueError(f"Missing identity receipt {key}")
     lookups.update(cohort_files)
-    focal_name = {0: "temizer", 384: "movshon", 640: "bastian", 768: "enriquez"}.get(start)
+    focal_name = {0: "temizer", 384: "movshon", 640: "bastian", 768: "enriquez", 896: "ritzmann", 1024: "pansopha"}.get(start)
     if focal_name:
         focal = TEMP / "reports" / f"{RUN}-{focal_name}-review.json"
         inputs.add(focal)
@@ -162,7 +164,7 @@ def register(start, end, state_path, frontier_path, queue):
             prior = {"queue_position": None, "sources": []}
             extra = {"excluded_parent_identities": []}
             gaps.append((owner, prior, extra, {owner["index_query"], owner["literal_query"]}, [page]))
-    version_round = {512: "03", 640: "04"}.get(start)
+    version_round = {512: "03", 640: "04", 896: "05"}.get(start)
     if version_round:
         versions = TEMP / "reports" / f"{RUN}-version-review-{version_round}.json"
         inputs.add(versions)
