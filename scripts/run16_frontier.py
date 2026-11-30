@@ -110,7 +110,7 @@ def register_version_reviews(ledger, path):
         if (old["event_sequence"] != row["previous_event"] or old["task_state"] != "needs_disambiguation"
                 or old["entity_id"] != row["citing_work_id"]):
             raise ValueError(f"Version task changed {row['task_id']}")
-        review_id = "MR-R16-PRINT-" + token(row["task_id"])
+        review_id = f"MR-R{int(RUN.split('-')[-1])}-PRINT-" + token(row["task_id"])
         ledger.add("manual-reviews", dict(review_id=review_id, run_id=RUN,
             review_type="original_cited_version_bibliography", entity_id=old["entity_id"],
             reviewer="Codex 书目复核", recorded_at_utc=report["reviewed_at_utc"],
@@ -136,7 +136,7 @@ def register_version_reviews(ledger, path):
     return report["counts"]
 
 
-def register(start, end, state_path, frontier_path, queue):
+def register(start, end, state_path, frontier_path, queue, *, focal_name=None, version_round=None):
     TRANSACTIONS.mkdir(exist_ok=True)
     prior = sorted(TRANSACTIONS.glob("*.json"))
     if start != (read(prior[-1])["next_index"] if prior else 0):
@@ -154,7 +154,8 @@ def register(start, end, state_path, frontier_path, queue):
         if key not in names and not deferred(provider, private_directory(RUN)):
             raise ValueError(f"Missing identity receipt {key}")
     lookups.update(cohort_files)
-    focal_name = {0: "temizer", 384: "movshon", 640: "bastian", 768: "enriquez", 896: "ritzmann", 1024: "pansopha"}.get(start)
+    if RUN == "RUN-0016":
+        focal_name = {0: "temizer", 384: "movshon", 640: "bastian", 768: "enriquez", 896: "ritzmann", 1024: "pansopha"}.get(start)
     if focal_name:
         focal = TEMP / "reports" / f"{RUN}-{focal_name}-review.json"
         inputs.add(focal)
@@ -174,7 +175,7 @@ def register(start, end, state_path, frontier_path, queue):
             raise ValueError(f"Identity evidence changed {path}")
         inputs.add(evidence)
     gaps = []
-    if start == 512:
+    if RUN == "RUN-0016" and start == 512:
         gap_path = TEMP / "reports" / f"{RUN}-gap-attribution-input.json"
         gap = read(gap_path)
         inputs.add(gap_path)
@@ -191,7 +192,8 @@ def register(start, end, state_path, frontier_path, queue):
             prior = {"queue_position": None, "sources": []}
             extra = {"excluded_parent_identities": []}
             gaps.append((owner, prior, extra, {owner["index_query"], owner["literal_query"]}, [page]))
-    version_round = {512: "03", 640: "04", 896: "05"}.get(start)
+    if RUN == "RUN-0016":
+        version_round = {512: "03", 640: "04", 896: "05"}.get(start)
     if version_round:
         versions = TEMP / "reports" / f"{RUN}-version-review-{version_round}.json"
         inputs.add(versions)
@@ -233,8 +235,8 @@ def register(start, end, state_path, frontier_path, queue):
                 stage_publisher=keep_history)
 
 
-def execute(mode, start):
-    state_path = STATE if start < 256 else STATE.with_stem(f"{RUN}-extended")
+def execute(mode, start, *, focal_name=None, version_round=None):
+    state_path = STATE.with_stem(f"{RUN}-extended") if RUN == "RUN-0016" and start >= 256 else STATE
     state = read(state_path)
     frontier = ROOT / state["source_frontier"]
     if digest(frontier) != state["source_frontier_sha256"]:
@@ -263,7 +265,8 @@ def execute(mode, start):
         hydrate(start, end, 0, groups, plans=PLANS, run_id=RUN,
                 requester=partial(query, cohort=cohort))
     else:
-        register(start, end, state_path, state["source_frontier"], queue)
+        register(start, end, state_path, state["source_frontier"], queue,
+                 focal_name=focal_name, version_round=version_round)
 
 
 if __name__ == "__main__":

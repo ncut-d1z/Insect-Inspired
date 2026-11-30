@@ -570,6 +570,8 @@ class Batch:
                 api="eLife REST article history"
             elif sid=="publisher" and "/elifesciences/elife-article-xml/" in q["endpoint_or_url"]:
                 api="eLife archived JATS bibliography"
+            elif sid=="publisher" and "onlinelibrary.wiley.com/" in q["endpoint_or_url"]:
+                api="Wiley bibliographic metadata"
             if sid=="publisher" and getattr(self,"id_prefix",None)=="R11" and "api.biorxiv.org/" not in q["endpoint_or_url"]:
                 api="Publisher reference-list endpoint"
             row=dict(query_id=qid,task_id=tid,scope_id=SCOPE,checkpoint_id=getattr(self,"checkpoint",CP),entity_id=o["work_id"],source_id=sid,

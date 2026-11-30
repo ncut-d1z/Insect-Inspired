@@ -1,0 +1,36 @@
+"""Re-use the reference transaction driver for the CP18 continuation."""
+import argparse
+
+import run16_frontier as driver
+
+RUN, CP = "RUN-0017", "CP-0019"
+TEMP = driver.TEMP
+STATE = TEMP / "runs" / f"{RUN}.json"
+
+
+def query(key, *args, **kwargs):
+    return driver.request(key, *args, run_id=RUN, checkpoint=CP, **kwargs)
+
+
+def execute(mode, start):
+    # These settings are local to the command process. RUN-0016 remains replayable
+    # through its own entry point with its original identities and paths.
+    driver.RUN, driver.CP, driver.STATE = RUN, CP, STATE
+    driver.REPORTS = TEMP / "reports" / f"{RUN}-batches"
+    driver.PLANS = TEMP / "reports" / f"{RUN}-identities"
+    driver.TRANSACTIONS = TEMP / "reports" / f"{RUN}-canonical"
+    driver.IDENTITIES = "Q-RUN17-ID-"
+    driver.Canonical.checkpoint = CP
+    driver.Canonical.id_prefix = "R17"
+    driver.Canonical.metadata_prefixes = (*driver.Canonical.metadata_prefixes, driver.IDENTITIES)
+    focal = {0: "prokop", 128: "gray"}.get(start)
+    version = "01" if start == 0 else None
+    driver.execute(mode, start, focal_name=focal, version_round=version)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("source", "plan", "hydrate", "register"))
+    parser.add_argument("start", type=int)
+    args = parser.parse_args()
+    execute(args.mode, args.start)
