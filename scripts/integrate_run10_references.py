@@ -555,7 +555,7 @@ class Batch:
             received=q.get("returned_count");ok=q["status"]=="success"
             records=q.get("records",[]);result=[]
             for i,r in enumerate(records,1):
-                if "version" in r and "doi" in r and sid=="publisher":ident=r["doi"]+"v"+r["version"]
+                if "version" in r and "doi" in r and sid=="publisher":ident=f"{r['doi']}v{r['version']}"
                 else:ident=r.get("source_identifier") or r.get("DOI") or r.get("doi") or r.get("openalex") or ((str(r.get("source"))+":"+str(r["id"])) if r.get("id") else f"{qid}#item-{i}")
                 result.append(ident)
             fs={}
