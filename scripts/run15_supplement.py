@@ -192,3 +192,106 @@ def correct_missing_issue_label(ledger):
         loc["evidence_note"]=loc["evidence_note"].replace(old_label,volume)
     ledger.modify("versions",original,new)
     return 1
+
+
+def register_component_spans(ledger, path):
+    """Keep the dated print extent and each separately registered digital DOI on the open version tasks."""
+    report=read(path)
+    tasks={s["task_id"] for paper in report["items"] for s in paper["citing_positions"]}
+    current=load_tasks(ledger,tasks)
+    seen=set();checked=0
+    for paper in report["items"]:
+        wid=paper["cited_work_id"];pmid=paper["pmid"];sections=paper["digital_parts"]
+        pages=lambda raw:tuple(int(x) for x in raw.replace("–","-").replace("—","-").split("-"))
+        spans=[pages(b["pages"]) for b in sections]
+        exact=(len(spans)>=2 and len({b["doi"] for b in sections})==len(spans)
+               and (spans[0][0],spans[-1][1])==pages(paper["printed_pages"])
+               and all(a[1]+1==b[0] for a,b in zip(spans,spans[1:])))
+        if exact!=paper["exact_disjoint_page_cover"]:raise ValueError("Printed and digital page comparison differs")
+        if not exact and not (len(spans)==3 and spans[1][1]==spans[2][0]==404):
+            raise ValueError("Review non-contiguous component ranges individually")
+        position_text="；".join(f"{b['doi']}（{b['pages']}）" for b in sections)
+        conclusion="页段相连，覆盖完整纸本页码。" if exact else "第二、三分件均含第 404 页，尚不能视为互不重叠的页段。"
+        note=f"MED:{pmid} 所列纸本为 {paper['year']} 年、卷 {paper['volume']}、{paper['printed_pages']} 页。Crossref 分件为 {position_text}。{conclusion}原论文与规范实体的关联继续复核。"
+        assert wid not in seen;seen.add(wid)
+        rid="MR-R15-COMPONENTS-"+token(wid,pmid)
+        label=path.relative_to(ROOT).as_posix()
+        ledger.add("manual-reviews",dict(review_id=rid,run_id=RUN,review_type="printed_extent_and_digital_parts",entity_id=wid,
+             reviewer="Codex 纸本与数字分件页码核对",recorded_at_utc=report["observed_at_utc"],artifact=label,notes=note))
+        for s in paper["citing_positions"]:
+            t=current[s["task_id"]]
+            if t["task_state"]!="needs_disambiguation":raise ValueError("Cited-version state already changed")
+            qids=list(dict.fromkeys([s["source_query"],s["med_query"],s["first_doi_query"],paper["search_query"]]))
+            ev=ledger.task(s["task_id"],t["entity_id"],t["task_type"],note,t["task_state"],qids,source_id=t["source_id"])
+            ev["normalized_parameters"].update(component_page_report=label,printed_pmid=pmid,printed_page_range=paper["printed_pages"],
+                     digital_component_dois=[b["doi"] for b in sections],component_pages_exactly_partition_print=exact)
+            ev["supporting_record_ids"]=list(dict.fromkeys([*ev["supporting_record_ids"],rid]))
+            if any(ev.get(k)!=t.get(k) for k in ("unknown_since_utc","deadline_at_utc")):raise ValueError("Cited-version clock changed")
+            checked+=1
+    if checked!=len(tasks):raise ValueError("Two printed records reused one citation ticket")
+    return {**report["counts"],"manual_reviews":len(seen),"open_ticket_events":checked}
+
+
+def retain_version_variants(ledger,path):
+    doc=read(path)
+    pending=[r for r in doc["items"] if r["manual_reviewed"] and not r["version_supported"]]
+    current=load_tasks(ledger,[r["task_id"] for r in pending])
+    for r in pending:
+        tid=r["task_id"];t=current[tid];reason=r["decision_zh"];label=path.relative_to(ROOT).as_posix()
+        if t["task_state"]!="needs_disambiguation":raise ValueError("Reconcile newly decided original version "+tid)
+        rid="MR-R15-VARIANT-"+token(tid)
+        ledger.add("manual-reviews",dict(review_id=rid,run_id=RUN,review_type="original_cited_version_bibliography",
+                   entity_id=r["citing_work_id"],reviewer="Codex 施引书目复核",recorded_at_utc=doc["reviewed_at_utc"],artifact=label,notes=reason))
+        ev=ledger.task(tid,t["entity_id"],t["task_type"],reason,t["task_state"],r["evidence_queries"],source_id=t["source_id"])
+        ev["normalized_parameters"].update(version_variant_report=label,original_source_position=r["position"],source_string_sha256=r["reference_sha256"])
+        ev["supporting_record_ids"]=list(dict.fromkeys([*t["supporting_record_ids"],*ev["supporting_record_ids"],r["occurrence_id"],rid]))
+        if any(ev.get(k)!=t.get(k) for k in ("unknown_since_utc","deadline_at_utc")):raise ValueError("Original version clock changed")
+
+
+def register_author_identifiers(ledger,path):
+    from copy import deepcopy
+    from integrate_run10_references import source
+    from storage import iter_logical
+    report=read(path);label=path.relative_to(ROOT).as_posix()
+    fixes={r["supported_new_orcid_person"]:r for r in report["items"] if r["supported_new_orcid_person"]}
+    wanted={r["orcid"] for r in fixes.values()};local={}
+    for author in iter_logical("authors.jsonl"):
+        if author["person_id"] in fixes:local[author["person_id"]]=author
+        if (author.get("orcid") or "").split("/")[-1] in wanted:raise ValueError("ORCID already belongs to a canonical Person")
+    papers={}
+    for r in report["items"]:
+        orcid=r["orcid"];wid=r["bylines"][0]["work_id"]
+        rid="MR-R15-ORCID-"+token(orcid);rows=r["bylines"];name=r["displayed_names"][0]
+        supported=sum(b["verified_publication_byline"] for b in rows)
+        reason=f"{name}，ORCID {orcid}。本轮逐篇核对 {len(rows)} 个署名位置，其中 {supported} 个有公开作品的同题 DOI 或出版者的同一 ORCID 支持。"
+        if r["pending_identity_consolidation"]:reason+="多个内部人物编号的合并继续复核。"
+        ledger.add("manual-reviews",dict(review_id=rid,run_id=RUN,review_type="publication_byline_orcid_identity",
+                   entity_id=wid,reviewer="Codex 发表署名核对",recorded_at_utc=report["reviewed_at_utc"],artifact=label,notes=reason))
+        for b in rows:
+            papers.setdefault(b["work_id"],[]).append((b,orcid,rid))
+        pid=r["supported_new_orcid_person"]
+        if not pid:continue
+        old=local[pid];updated=deepcopy(ledger.changes["authors"].get(pid,(old,old))[1])
+        b=rows[0]
+        if len(rows)!=1 or not b["profile_title_doi_matches"] or updated.get("orcid") or pid!=b["canonical_person_id"]:
+            raise ValueError("Unbound new author identifier")
+        field=updated["field_states"].pop("orcid")
+        sources=[source(read(OUT/(b["med_query"]+".json")),"MED:"+b["pmid"],"Publication byline "+str(b["byline_position"]),reason),
+                 source(read(OUT/(b["public_orcid_works_query"]+".json")),orcid,"ORCID work DOI "+b["doi"],reason)]
+        updated["orcid"]=orcid;updated["external_ids"]["orcid"]=orcid;updated["sources"].extend(sources)
+        ledger.modify("authors",old,updated);ledger.people[pid]=updated
+        tid=field["review_task_id"];t=load_tasks(ledger,[tid])[tid]
+        if t["entity_id"]!=pid or t["field_path"]!="orcid":raise ValueError("Missing original author-field task")
+        event=ledger.task(tid,pid,t["task_type"],reason,"verified_complete",[b["med_query"],b["public_orcid_works_query"]],etype=t["entity_type"],source_id=t["source_id"])
+        event["cursor"]=None;event["overdue"]=False;event["normalized_parameters"].update(orcid=orcid,byline_identity_report=label)
+        event["supporting_record_ids"]=list(dict.fromkeys([*event["supporting_record_ids"],rid]))
+        if any(event.get(k)!=t.get(k) for k in ("unknown_since_utc","deadline_at_utc")):raise ValueError("Author review clock changed")
+    byline_tasks=load_tasks(ledger,["T-authors-"+wid for wid in papers])
+    for wid,items in papers.items():
+        tid="T-authors-"+wid;t=byline_tasks[tid]
+        queries=list(dict.fromkeys(q for b,o,rid in items for q in [b["public_orcid_works_query"],b["med_query"],b["publisher_query"]]))
+        reason="已按论文的署名顺序、公开作品 DOI 和题名或出版方 ORCID 逐位核对。人物合并见独立身份记录。"
+        event=ledger.task(tid,wid,t["task_type"],reason,t["task_state"],queries,source_id=t["source_id"])
+        event["normalized_parameters"].update(byline_identity_report=label,checked_orcids=[o for b,o,rid in items])
+        event["supporting_record_ids"]=list(dict.fromkeys([*event["supporting_record_ids"],*(rid for b,o,rid in items)]))
+    return report["counts"]

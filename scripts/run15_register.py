@@ -154,6 +154,38 @@ def register(start):
                 inputs.add(ROOT/name)
         lookups.update(OUT.glob("Q-RUN15-SUPP-PREPRINT-220-*.json"))
         lookups.update(OUT.glob("Q-RUN15-SUPP-PPR-220-*.json"))
+    if start == 384:
+        natural=TEMP/"reports"/(RUN+"-natural-motion-reviews.json")
+        components=TEMP/"reports"/(RUN+"-digital-component-page-coverage.json")
+        previous_search=TEMP/"reports"/(RUN+"-digital-component-pages.json")
+        for report_path in (natural,components,previous_search):
+            inputs.add(report_path)
+            for name,checksum in read(report_path)["input_receipts"].items():
+                evidence=ROOT/name
+                if digest(evidence)!=checksum:raise ValueError("Changed publication evidence " + name)
+                inputs.add(evidence)
+                if evidence.parent==OUT and evidence.name.startswith(("Q-RUN15-NATURAL-","Q-RUN15-P4-COMPONENTS-")):
+                    lookups.add(evidence)
+    if start == 512:
+        variants=TEMP/"reports"/(RUN+"-historical-title-variants.json")
+        inputs.add(variants)
+        for name,h in read(variants)["input_receipts"].items():
+            if digest(ROOT/name)!=h:raise ValueError("Title or original source record changed "+name)
+            inputs.add(ROOT/name)
+    if start==640:
+        orcid_file=TEMP/"reports"/(RUN+"-orcid-byline-decisions.json")
+        inputs.add(orcid_file)
+        for name,h in read(orcid_file)["input_receipts"].items():
+            if digest(ROOT/name)!=h:raise ValueError("Author-publication binding changed")
+            evidence=ROOT/name;inputs.add(evidence)
+            if evidence.parent==OUT and evidence.name.startswith("Q-RUN15-AUTHOR-ORCID-"):lookups.add(evidence)
+    if start==896:
+        course=TEMP/"reports"/(RUN+"-course-reviews.json")
+        inputs.add(course)
+        for name,h in read(course)["input_receipts"].items():
+            evidence=ROOT/name
+            if digest(evidence)!=h:raise ValueError("Course-control abstract source changed "+name)
+            inputs.add(evidence);lookups.add(evidence)
     for p in inputs | lookups:
         rel = p.relative_to(ROOT).as_posix()
         local_oid = subprocess.check_output(["git","-C",str(ROOT),"hash-object",str(p)]).strip()
@@ -182,6 +214,21 @@ def register(start):
         side["original_preprint_references"] = review_preprint_index(ledger,preprint_file)
         side["missing_issue_display_corrections"] = correct_missing_issue_label(ledger)
 
+    if start == 384:
+        from run15_supplement import register_component_spans
+        side["natural_entities_and_abstracts"]=register_abstracts(ledger,report_path=natural,
+             primary="Q-RUN15-NATURAL-EUROPEPMC-A1",run_id=RUN,id_prefix="R15")
+        side["digital_component_pages"]=register_component_spans(ledger,components)
+    if start==512:
+        from run15_supplement import retain_version_variants
+        side["historical_title_variants"]=journal_issues(ledger,variants)
+        retain_version_variants(ledger,variants)
+    if start==640:
+        from run15_supplement import register_author_identifiers
+        side["orcid_publication_decisions"]=register_author_identifiers(ledger,orcid_file)
+    if start==896:
+        side["course_entities_and_abstracts"]=register_abstracts(ledger,report_path=course,
+             primary="Q-RUN15-COURSE-EUROPEPMC-A1",run_id=RUN,id_prefix="R15")
     ledger.account(lookups)
     added = {k:list(v.values()) for k,v in ledger.adds.items() if v}
     counts = {k:len(v) for k,v in added.items()}
