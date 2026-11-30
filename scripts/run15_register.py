@@ -20,7 +20,7 @@ FOCAL = TEMP / "reports" / (RUN + "-focal-reviews.json")
 ISSUES = TEMP / "reports" / (RUN + "-cited-journal-issues.json")
 
 
-def journal_issues(ledger, report_path=ISSUES, *, run_id=RUN, id_prefix="R15"):
+def journal_issues(ledger, report_path=ISSUES):
     report = read(report_path)
     items = [r for r in report["items"] if r["manual_reviewed"] and r["version_supported"]]
     targets = {r["cited_work_id"] for r in items}
@@ -57,16 +57,16 @@ def journal_issues(ledger, report_path=ISSUES, *, run_id=RUN, id_prefix="R15"):
         if matches:
             vid = matches[0]["version_id"]
         else:
-            vid = f"V-{id_prefix}-" + token(wid, "journal-issue", item["pmid"], item["year"], item["volume"], item["pages"])
+            vid = "V-R15-" + token(wid, "journal-issue", item["pmid"], item["year"], item["volume"], item["pages"])
             version = dict(version_id=vid, work_id=wid, version_type="version_of_record", version_date=item["year"],
                            identifiers={"pmid": item["pmid"], "doi": item["cited_doi"]}, source=src, url=src["url"],
                            file_records=[], verification_status="source_supported",
                            related_version_ids=[v["version_id"] for v in versions[wid]],
                            version_materialization="bibliographic_only", field_states={}, notes=label_text)
             versions[wid].append(ledger.add("versions", version))
-        rid = f"MR-{id_prefix}-ISSUE-" + token(tid)
+        rid = "MR-R15-ISSUE-" + token(tid)
         note = item.get("decision_zh") or f"施引书目第 {item['position']} 项与 MED:{item['pmid']} 的题名、署名、年份、刊名、卷和首页相符。所引期刊发表记录为 {label_text}。"
-        ledger.add("manual-reviews", dict(review_id=rid, run_id=run_id, review_type="original_cited_version_bibliography",
+        ledger.add("manual-reviews", dict(review_id=rid, run_id=RUN, review_type="original_cited_version_bibliography",
                    entity_id=item["citing_work_id"], reviewer="Codex 书目复核", recorded_at_utc=report["reviewed_at_utc"],
                    artifact=report_path.relative_to(ROOT).as_posix(), notes=note))
         event = ledger.task(tid, item["citing_work_id"], old["task_type"], note,
