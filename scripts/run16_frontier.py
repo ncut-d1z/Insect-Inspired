@@ -7,6 +7,7 @@ from run10_reference_records import token
 from run11_source_limits import private_directory
 from run12_canonical import hydrate, label, plan, rows
 from run12_reference_search import deferred, run
+from run13_insect_addendum import register as register_abstracts
 from run14_recursive import committed
 from run15_frontier import Canonical as PreviousCanonical
 from run15_unidentified import alternate_search
@@ -60,6 +61,14 @@ def register(start, end, frontier_path, queue):
         if key not in names and not deferred(provider, private_directory(RUN)):
             raise ValueError(f"Missing identity receipt {key}")
     lookups.update(cohort_files)
+    focal = TEMP / "reports" / f"{RUN}-temizer-review.json"
+    if start == 0:
+        inputs.add(focal)
+        for path, checksum in read(focal)["input_receipts"].items():
+            evidence = ROOT / path
+            if digest(evidence) != checksum:
+                raise ValueError(f"Focal evidence changed {path}")
+            lookups.add(evidence)
     for path, checksum in read(plan_path)["input_receipts"].items():
         evidence = ROOT / path
         if digest(evidence) != checksum:
@@ -73,13 +82,17 @@ def register(start, end, frontier_path, queue):
             raise ValueError(f"Evidence not synchronized {rel}")
     ledger = Canonical(data, inputs, lookups)
     coverage = ledger.register(data)
+    side_reviews = {}
+    if start == 0:
+        side_reviews["temizer"] = register_abstracts(ledger, report_path=focal,
+            primary=read(focal)["primary"], run_id=RUN, id_prefix="R16")
     ledger.account(lookups)
     additions = {k: list(v.values()) for k, v in ledger.adds.items() if v}
     counts = {k: len(v) for k, v in additions.items()}
     report = dict(run_id=RUN, scope_id=SCOPE, checkpoint_id=CP, starting_index=start,
                   next_index=end, next_original_parent=queue[end] if end < len(queue) else None,
                   created_at_utc=ledger.now, source_frontier=frontier_path, coverage=coverage,
-                  discovered_worklist=ledger.new_frontier, added_counts=counts,
+                  discovered_worklist=ledger.new_frontier, added_counts=counts, side_reviews=side_reviews,
                   input_receipts={p.relative_to(ROOT).as_posix(): digest(p) for p in ledger.input_paths})
     print("Canonical additions", counts, flush=True)
     target = (TRANSACTIONS / f"{cohort}.json").relative_to(ROOT).as_posix()
