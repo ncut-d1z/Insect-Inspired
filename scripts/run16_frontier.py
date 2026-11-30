@@ -3,7 +3,7 @@ import argparse
 from functools import partial
 import subprocess
 
-from run10_reference_records import token
+from run10_reference_records import doi, norm, token
 from run11_reference_inventory import receipt
 from run11_source_limits import private_directory
 from run12_canonical import hydrate, label, plan, rows
@@ -32,6 +32,32 @@ class Canonical(PreviousCanonical):
     @classmethod
     def metadata_files(cls, prefix):
         return sorted(committed(prefix)) if prefix == IDENTITIES else super().metadata_files(prefix)
+
+    def resolve(self, raw, query_record, owner, relation):
+        if (query_record["source_id"] == "crossref" and raw.get("volume-title")
+                and not any(raw.get(key) for key in ("article-title", "chapter-title", "unstructured"))):
+            identifier = doi(raw.get("DOI"))
+            registered = [record for record, source in self.metas.get(identifier, ())
+                          if source["source_id"] == "crossref" and record.get("doi") == identifier]
+            chapter_titles = {record["title"] for record in registered if self.chapter_matches(raw, record)}
+            if registered and len(chapter_titles) == 1 and all(
+                self.chapter_matches(raw, record) for record in registered
+            ):
+                # The resolver must compare a chapter's identity with its chapter title.
+                # Canonical registration still stores the unmodified source position.
+                raw = {**raw, "chapter-title": next(iter(chapter_titles))}
+        return super().resolve(raw, query_record, owner, relation)
+
+    @staticmethod
+    def chapter_matches(raw, record):
+        authors = record.get("authors") or []
+        surname = norm(authors[0].get("lastName")) if authors else ""
+        first_page = str(record.get("pages") or "").split("-", 1)[0].strip()
+        return (record.get("document_type") == "book-chapter" and bool(record.get("title"))
+                and norm(raw["volume-title"]) == norm(record.get("venue"))
+                and str(raw.get("year") or "") == str(record.get("year") or "")
+                and bool(first_page) and str(raw.get("first-page") or "").strip() == first_page
+                and len(surname) >= 3 and norm(raw.get("author")).startswith(surname))
 
 
 def query(key, *args, cohort=None, **kwargs):

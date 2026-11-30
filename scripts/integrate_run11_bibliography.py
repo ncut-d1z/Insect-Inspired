@@ -208,7 +208,7 @@ class Canonical(Batch):
                     rid="R-"+self.id_prefix+"-"+token(wid,version["version_id"],kind,pos);assert rid not in seen;seen.add(rid)
                     target,choices,reason=self.resolve(raw,q,owner,rel)
                     if (kind,qid,pos) in cached_admissions:
-                        assert cached_admissions[kind,qid,pos]==target
+                        assert cached_admissions[kind,qid,pos]==target, (wid, kind, qid, pos, raw, cached_admissions[kind,qid,pos], target, choices, reason)
                         reason="new_bibliographic_identity"
                     if target==wid:target=None;reason="possible_reference_to_another_version"
                     label=raw.get("key") if sid=="crossref" else raw.get("citedOrder")
