@@ -128,8 +128,9 @@ def register_version_reviews(ledger, path):
             event["normalized_parameters"].update(cited_manifestation=version["version_id"],
                 reviewed_target_work_id=version["work_id"], review_disposition="cited_journal_publication_supported")
             event["supporting_record_ids"].append(version["version_id"])
-            if row.get("citing_revision"):
-                event["normalized_parameters"]["citing_revision"] = row["citing_revision"]
+            if revision := row.get("citing_revision"):
+                event["normalized_parameters"].update(citing_revision=f"v{revision['number']}",
+                    citing_revision_date=revision["version_date"], original_reference_position=revision["reference_position"])
         if any(event.get(k) != old.get(k) for k in ("unknown_since_utc", "deadline_at_utc")):
             raise ValueError(f"Original task clock changed {row['task_id']}")
     return report["counts"]
