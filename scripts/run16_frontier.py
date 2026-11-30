@@ -217,7 +217,7 @@ def register(start, end, state_path, frontier_path, queue, *, focal_name=None, v
     side_reviews = {}
     if focal_name:
         side_reviews[focal_name] = register_abstracts(ledger, report_path=focal,
-            primary=read(focal)["primary"], run_id=RUN, id_prefix="R16")
+            primary=read(focal)["primary"], run_id=RUN, id_prefix=Canonical.id_prefix)
     if version_round:
         side_reviews["versions"] = register_version_reviews(ledger, versions)
     ledger.account(lookups)
