@@ -1,6 +1,10 @@
 # 当前研究进度
 
-## RUN-0016 续研
+## RUN-0017 续研
+
+从 CP-0018 候选已回读的 1,152 篇及 Prokop1994 工单继续。最近有效检查点仍为 CP-0015。[本轮进度](reports/P3-P6-RUN0017.md) · [续研队列](reports/RUN-0017-next-frontier.json)
+
+## RUN-0016 归档
 
 从 CP-0017 已归档的规范数据和 Temizer2015 恢复。CP-0015 仍为最近有效检查点。当前规范计数、来源缺口和最新游标见[本轮研究进度](reports/P3-P6-RUN0016.md)及[续研队列](reports/RUN-0016-next-frontier.json)。
 
