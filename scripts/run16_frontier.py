@@ -45,6 +45,31 @@ def keep_history(stage, deleted, head, guards, protected, relative):
     install_files(stage, set(), head, guards, protected, relative)
 
 
+def merge_gap_coverage(ledger, coverage):
+    if not coverage:
+        return
+    work_ids = {row["work_id"] for row in coverage}
+    covers = ledger.adds["reference-coverage"]
+    previous = {row["work_id"]: row for row in iter_logical("reference-coverage.jsonl")
+                if row["work_id"] in work_ids}
+    if previous.keys() != work_ids:
+        raise ValueError("Missing historic empty-list coverage")
+    for work_id, old in previous.items():
+        if old["distinct_resolved_works"] or any(
+            row["returned_positions"] for row in old["indexed_sources"].values()
+        ):
+            raise ValueError(f"Historical reference coverage is no longer empty {work_id}")
+        new = covers.pop(work_id)
+        sources = dict(old["indexed_sources"])
+        for source_id, row in new["indexed_sources"].items():
+            prior_queries = sources.get(source_id, {}).get("queries", [])
+            sources[source_id] = {**row, "queries": list(dict.fromkeys([*prior_queries, *row["queries"]]))}
+        merged = {**old, "indexed_sources": sources,
+                  "distinct_resolved_works": new["distinct_resolved_works"],
+                  "coverage_note": old["coverage_note"] + "补核匹配到索引条目。逐篇接口未返回原始参考文献串。"}
+        ledger.modify("reference-coverage", old, merged)
+
+
 def register_version_reviews(ledger, path):
     report = read(path)
     items = report["items"]
@@ -150,6 +175,7 @@ def register(start, end, state_path, frontier_path, queue):
     ledger = Canonical(data + gaps, inputs, lookups)
     coverage = ledger.register(data)
     supplemental_coverage = ledger.register(gaps)
+    merge_gap_coverage(ledger, supplemental_coverage)
     side_reviews = {}
     if focal_name:
         side_reviews[focal_name] = register_abstracts(ledger, report_path=focal,
