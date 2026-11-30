@@ -1,5 +1,9 @@
 # 当前研究进度
 
+## CP-0017
+
+2026-11-30T04:47:37.121Z。八批规范数据与 125,496 篇续研队列已回读。人工复核已达到 200 项。下一项为 Temizer2015。正式验收存在未完成门禁。[本轮研究与缺口](reports/P3-P6-CP0017.md)
+
 ## RUN-0015 续研
 
 最近有效检查点为 CP-0015。RUN-0015 从 CP-0016 留存的增量和 Yang2003 工单继续。各批的 P3–P6 成果、到期维护、剩余缺口及最近已回读的提交见[本轮报告](reports/P3-P6-RUN0015.md)。[队列索引](reports/RUN-0015-next-frontier.json)记录下一篇的 DOI 和工单号，按 SHA-256 恢复完整队列可运行 `python -B scripts/run15_resume.py --materialize /tmp/run15-frontier.json`。

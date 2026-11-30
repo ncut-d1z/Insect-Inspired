@@ -1,0 +1,101 @@
+{
+  "checked_commit": "4be8a310512af50ac8283f07336a7f7ac1fecd1f",
+  "native_verified_input_commit": "6ce8a94988006cd1a291fbcbbb231c9ddc9dc83b",
+  "inherited_and_appended_sources_verified": [
+    {
+      "path": "temp/reports/RUN-0014-next-frontier.json",
+      "git_blob": "6e3648c21bd96e92b1107f271e5d7d5aa7abd4b9",
+      "sha256_previously_verified_from_native_git": "0f71f552e46927bf6e554eca3ddb1fe0ac2eb8960e8f926da80576ab56ceb5bc",
+      "count": 111055,
+      "skip": 1024
+    },
+    {
+      "path": "temp/reports/RUN-0015-canonical/00001-00128.json",
+      "git_blob": "41e9f3e69bc948633d3dcff3fd162d63b4c13e0d",
+      "sha256_previously_verified_from_native_git": "9bb2197ff0a940c665bc429d22efead36cdb7cc528e107b53c11a195c32255ee",
+      "count": 2301,
+      "skip": 0
+    },
+    {
+      "path": "temp/reports/RUN-0015-canonical/00129-00256.json",
+      "git_blob": "e34f996293c04ba2137861ba09fa667e4d456c35",
+      "sha256_previously_verified_from_native_git": "9d0ec1a09946bf3346a21853532802ac368fa99bdff0dd13d6ccdd5ee00a826d",
+      "count": 3073,
+      "skip": 0
+    },
+    {
+      "path": "temp/reports/RUN-0015-canonical/00257-00384.json",
+      "git_blob": "dd888a281765d86d2ff23c9bc38d5b51800a0402",
+      "sha256_previously_verified_from_native_git": "ab06d544ae90abe1b6dc3a388035cd03a232e2d96c85519247c89225d4e7dc49",
+      "count": 2181,
+      "skip": 0
+    },
+    {
+      "path": "temp/reports/RUN-0015-canonical/00385-00512.json",
+      "git_blob": "482d79e29c6ba7ff4468b705a3ca6f7d03614783",
+      "sha256_previously_verified_from_native_git": "a6f897a5c667653feb1070a1c8363001430140cb71add4eba2e16ca9e04e2341",
+      "count": 1762,
+      "skip": 0
+    },
+    {
+      "path": "temp/reports/RUN-0015-canonical/00513-00640.json",
+      "git_blob": "20860ff4865cc9ca8bf35c73fde2e884668d6eb8",
+      "sha256_previously_verified_from_native_git": "757fa810f3bc19818b103e1e3a1c769441f7cae6b93952947ead96587a32a6d0",
+      "count": 1392,
+      "skip": 0
+    },
+    {
+      "path": "temp/reports/RUN-0015-canonical/00641-00768.json",
+      "git_blob": "213b776d07335bdb4ffd2823b6e14ca807193136",
+      "sha256_previously_verified_from_native_git": "0ddbf14695dd55dc009a912a3407dc59873824536555e27416e74238e8123897",
+      "count": 2060,
+      "skip": 0
+    },
+    {
+      "path": "temp/reports/RUN-0015-canonical/00769-00896.json",
+      "git_blob": "80cace3d6dbdd8fc446b436fd0d856a718765bfd",
+      "sha256_previously_verified_from_native_git": "94f64ccb5c39c06c02c54b25017e13a469ec16b571f19e703474038c2125d83a",
+      "count": 1627,
+      "skip": 0
+    },
+    {
+      "path": "temp/reports/RUN-0015-canonical/00897-01024.json",
+      "git_blob": "061182f6c2893792539baba3d83242cae9f27614",
+      "sha256_previously_verified_from_native_git": "820245192372ad82edd620e7678cac4b71afb3a4932b0cc4e3840cb3fae5dc6a",
+      "count": 1069,
+      "skip": 0
+    }
+  ],
+  "ordered_frontier_sha256": "11d197ab48f3752c9575117d1c305fd8a95fd0dd4dc438ecd18cab8c9341e2d3",
+  "distinct_canonical_works": 139009,
+  "citation_edges": 382608,
+  "queue_count": 125496,
+  "next": {
+    "depth": 4,
+    "doi": "10.1016/j.cub.2015.06.002",
+    "epmc": null,
+    "openalex": null,
+    "parent_work_id": "W-R10-c45d6b60d5f223fd3436",
+    "prior_cursor": null,
+    "prior_event": 1,
+    "prior_state": "pending",
+    "task_id": "T-references-W-R11-a27b371e7dc3c54bc470",
+    "work_id": "W-R11-a27b371e7dc3c54bc470",
+    "work_key": "Temizer2015"
+  },
+  "method": "GitHub returned the same Git blob for every frontier input as the earlier full native Git readback. The freshly fetched frontier index was matched to the recorded full-stream SHA-256 and first ticket.",
+  "verified_at_utc": "2026-11-30T04:44:25.728Z",
+  "historical_checkpoints": {
+    "CP0015": {
+      "status": "valid",
+      "sha256": "8dd3103f6d09336a0545957aeae501d55f950d070fefba2b2bc0241c49f3f26d"
+    },
+    "CP0016": {
+      "status": "invalid",
+      "archived_state": "paused_budget",
+      "semantic_errors": 0,
+      "semantic_warnings": 16,
+      "sha256": "d127519c1f4b8c47854b21c2273fd4d3ae8891a5a3f94f00b3ff5bf1bc527e34"
+    }
+  }
+}
