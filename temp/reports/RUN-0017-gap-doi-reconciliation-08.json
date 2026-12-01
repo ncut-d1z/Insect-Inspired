@@ -1,0 +1,81 @@
+{
+  "run_id": "RUN-0017",
+  "checkpoint_id": "CP-0019",
+  "maintenance_only": true,
+  "query_ids": [
+    "Q-RUN17-GAP-EXACT-DOI-08-A1",
+    "Q-RUN17-P5-OSHEA-DOI-A1",
+    "Q-RUN17-P5-SIMMONS-FLIGHT-DOI-A1",
+    "Q-RUN17-P5P6-OSHEA-DOI-A1",
+    "Q-RUN17-P5P6-OSHEA-TITLE-A1",
+    "Q-RUN17-P5P6-SIMMONS-FLIGHT-DOI-A1"
+  ],
+  "added_counts": {
+    "queries": 6,
+    "source-observations": 6,
+    "tasks": 18
+  },
+  "input_receipts": {
+    "temp/query-results/Q-RUN17-P5P6-OSHEA-DOI-A1.json": "86894bb5a50ba69da6f11dbd8f632f43652603b9c5d8a70003413e44b502a542",
+    "temp/query-results/Q-RUN17-P5-SIMMONS-FLIGHT-DOI-A1.json": "b7d64b1b2905803caee1c41f47bb9415b78984173161efdacd9ddd94f845413a",
+    "temp/query-results/Q-RUN17-P5P6-OSHEA-TITLE-A1.json": "1c76544c96241451b4a1bd990d020cdac73ab41813b880ce41456037d8435fc0",
+    "temp/query-results/Q-RUN17-GAP-EXACT-DOI-08-A1.json": "12f78f43a2f1f75c8b9ef5b3bd208042059bb844898add8101f957d9b899c6cf",
+    "temp/query-results/Q-RUN17-P5-OSHEA-DOI-A1.json": "0fffa68d90681da0fd386afc49640dd13348b59f391edb93d9ea7b15b7635fd6",
+    "temp/query-results/Q-RUN17-P5P6-SIMMONS-FLIGHT-DOI-A1.json": "57a754a422518f37af92f2f906bdf2e7e01b0e9f5efa1aaf503633dcf97a9949"
+  },
+  "before_commit": "b875d15320fd537f4ea3d4234e1c3ee127fdffc2",
+  "datasets": {
+    "queries": {
+      "logical_records": 6182,
+      "logical_sha256": "2b65026aad179eb32541446161d21a1d6ca61e3d1ff80adf43f3afc6ca010fd7",
+      "replacements": [],
+      "appended_ids": [
+        "Q-RUN17-GAP-EXACT-DOI-08-A1",
+        "Q-RUN17-P5-OSHEA-DOI-A1",
+        "Q-RUN17-P5-SIMMONS-FLIGHT-DOI-A1",
+        "Q-RUN17-P5P6-OSHEA-DOI-A1",
+        "Q-RUN17-P5P6-OSHEA-TITLE-A1",
+        "Q-RUN17-P5P6-SIMMONS-FLIGHT-DOI-A1"
+      ]
+    },
+    "source-observations": {
+      "logical_records": 6183,
+      "logical_sha256": "c6a9d96d8ce81bf763edadec28c394d7a693de3705b170633720a274ed8b7c42",
+      "replacements": [],
+      "appended_ids": [
+        "OBS-Q-RUN17-GAP-EXACT-DOI-08-A1",
+        "OBS-Q-RUN17-P5-OSHEA-DOI-A1",
+        "OBS-Q-RUN17-P5-SIMMONS-FLIGHT-DOI-A1",
+        "OBS-Q-RUN17-P5P6-OSHEA-DOI-A1",
+        "OBS-Q-RUN17-P5P6-OSHEA-TITLE-A1",
+        "OBS-Q-RUN17-P5P6-SIMMONS-FLIGHT-DOI-A1"
+      ]
+    },
+    "tasks": {
+      "logical_records": 3281402,
+      "logical_sha256": "71ab8b2e928478c371e4c398f3556add9128727c421c69bcbf9026c1eb30d1d2",
+      "replacements": [],
+      "appended_ids": [
+        "T-references-W-R11-d523318118acdb8032ba",
+        "T-references-W-R11-9f632efee449a284be4b",
+        "T-references-W-R11-3ecdf6ff8ae36d43d390",
+        "T-references-W-R11-8912c2ccaa5e8d5c85d4",
+        "T-references-W-R11-1ca39a04c42fc29f5122",
+        "T-references-W-R11-339d08fc0bad1c2ac70c",
+        "T-references-W-R11-8c896e7228ca2f60b2c7",
+        "T-references-W-R11-a63645629f1d56855a13",
+        "T-references-W-R11-5a3625184e17fe1da875",
+        "T-references-W-R11-4ff74c513a3d0acd3657",
+        "T-references-W-R11-8502e571409c0a853342",
+        "T-references-W-R11-dbcbd84f211b2a4588ac",
+        "T-references-W-R11-3501f739f6cb2632d245",
+        "T-references-W-R11-8a269b7743b79edf3006",
+        "T-references-W-R11-bc9b01218947ca828a7b",
+        "T-references-W-R11-599f282659e95a69d894",
+        "T-references-W-R11-083f0ebe4cdb4fb0130b",
+        "T-references-W-R11-15f4f0593c3e42f615d3"
+      ]
+    }
+  },
+  "checkpoint_status": "pending_validation"
+}
