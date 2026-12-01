@@ -134,7 +134,10 @@ def register_version_reviews(ledger, path):
         if (old["event_sequence"] != row["previous_event"] or old["task_state"] != "needs_disambiguation"
                 or old["entity_id"] != row["citing_work_id"]):
             raise ValueError(f"Version task changed {row['task_id']}")
-        review_id = f"MR-R{int(RUN.split('-')[-1])}-PRINT-" + token(row["task_id"])
+        review_prefix = f"MR-R{int(RUN.split('-')[-1])}-PRINT-"
+        review_id = review_prefix + token(row["task_id"])
+        if review_id in old["supporting_record_ids"]:
+            review_id = review_prefix + token(row["task_id"], old["event_sequence"])
         ledger.add("manual-reviews", dict(review_id=review_id, run_id=RUN,
             review_type="original_cited_version_bibliography", entity_id=old["entity_id"],
             reviewer="Codex 书目复核", recorded_at_utc=report["reviewed_at_utc"],
