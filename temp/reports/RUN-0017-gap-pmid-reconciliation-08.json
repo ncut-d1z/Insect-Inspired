@@ -1,0 +1,71 @@
+{
+  "run_id": "RUN-0017",
+  "checkpoint_id": "CP-0019",
+  "maintenance_only": true,
+  "query_ids": [
+    "Q-RUN17-GAP-EXACT-PMID-08-A1",
+    "Q-RUN17-GAP-EXACT-PMID-08-MELTZOFF-CR-A1",
+    "Q-RUN17-GAP-EXACT-PMID-08-MELTZOFF-DOI-A1",
+    "Q-RUN17-GAP-EXACT-PMID-08-MELTZOFF-MED-A1"
+  ],
+  "added_counts": {
+    "queries": 4,
+    "source-observations": 4,
+    "tasks": 16
+  },
+  "input_receipts": {
+    "temp/query-results/Q-RUN17-GAP-EXACT-PMID-08-MELTZOFF-DOI-A1.json": "04e70ce79ebc4f31a5184bbd6bda22edc62b8b2b1c4ceb45e43285f368e0eb06",
+    "temp/query-results/Q-RUN17-GAP-EXACT-PMID-08-MELTZOFF-MED-A1.json": "0cd98f892ef7da04f142a66fce31c852e8c322f57682d7d282abcfbe96553b10",
+    "temp/query-results/Q-RUN17-GAP-EXACT-PMID-08-MELTZOFF-CR-A1.json": "cb405840a1951ffb198e3dc1e265659ed1772e929aecd71d1ca2316ce418749a",
+    "temp/query-results/Q-RUN17-GAP-EXACT-PMID-08-A1.json": "9a3a9dc32a1811ead3f198e1da7913f2e059df40a1b88da8581d3fc6958baa38"
+  },
+  "before_commit": "161662546ad899d0db0461b9198c739d285ef038",
+  "datasets": {
+    "queries": {
+      "logical_records": 7207,
+      "logical_sha256": "d8e75b5fbfbf46de260e7bc54bba2821f553b8dd3938be9b206e77e4f7846df7",
+      "replacements": [],
+      "appended_ids": [
+        "Q-RUN17-GAP-EXACT-PMID-08-A1",
+        "Q-RUN17-GAP-EXACT-PMID-08-MELTZOFF-CR-A1",
+        "Q-RUN17-GAP-EXACT-PMID-08-MELTZOFF-DOI-A1",
+        "Q-RUN17-GAP-EXACT-PMID-08-MELTZOFF-MED-A1"
+      ]
+    },
+    "source-observations": {
+      "logical_records": 7208,
+      "logical_sha256": "63a172c977208c43f80ac7a72ded4eca4a5002a62d2a2db24140f7bb6b885e9d",
+      "replacements": [],
+      "appended_ids": [
+        "OBS-Q-RUN17-GAP-EXACT-PMID-08-A1",
+        "OBS-Q-RUN17-GAP-EXACT-PMID-08-MELTZOFF-CR-A1",
+        "OBS-Q-RUN17-GAP-EXACT-PMID-08-MELTZOFF-DOI-A1",
+        "OBS-Q-RUN17-GAP-EXACT-PMID-08-MELTZOFF-MED-A1"
+      ]
+    },
+    "tasks": {
+      "logical_records": 4023833,
+      "logical_sha256": "903c8ca6913bc8bde788caa4a3eeeb455573a7d836e5cc780778989a9cf50a5c",
+      "replacements": [],
+      "appended_ids": [
+        "T-references-W-R11-afc0c752dc82b2387a18",
+        "T-references-W-R11-5dc67eeca4f0b1fd251e",
+        "T-references-W-R11-c36e38d7de9f5c4ffe27",
+        "T-references-W-R11-8131e4094bef59fe865c",
+        "T-references-W-R11-e82e084aedf3feb4e495",
+        "T-references-W-R11-e4b416d9e9e80a61a431",
+        "T-references-W-R11-080ce7dde28379160e7f",
+        "T-references-W-R11-3627c49924e94bef2a6a",
+        "T-references-W-R11-d9eb13226d5160642bb1",
+        "T-references-W-R11-cd7f1184a35491d78bfb",
+        "T-references-W-R11-d35987ce1c9ec93ab164",
+        "T-references-W-R11-bb87e8a4901048bf868f",
+        "T-references-W-R11-4fa0a532474c2d7d0634",
+        "T-references-W-R11-4226bdd582247facab7a",
+        "T-references-W-R11-14ce9883a0b85b4bd588",
+        "T-references-W-R11-9abc818277973b5711a9"
+      ]
+    }
+  },
+  "checkpoint_status": "pending_validation"
+}
