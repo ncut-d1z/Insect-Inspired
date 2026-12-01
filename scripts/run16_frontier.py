@@ -126,13 +126,14 @@ def register_version_reviews(ledger, path):
             printing = row.get("print_version")
             if printing:
                 digital = versions[printing["related_version_id"]]
-                if digital["work_id"] != row["cited_work_id"] or digital["identifiers"]["doi"] != row["doi"]:
+                if digital["work_id"] != row["cited_work_id"] or doi(digital["identifiers"].get("doi") or digital["identifiers"].get("DOI")) != row["doi"]:
                     raise ValueError(f"Digital record changed {row['task_id']}")
                 q = receipt(printing["med_query"])
-                src = source(q, "MED:" + printing["pmid"], "Print journal issue", row["decision_zh"])
+                section = "Dated online journal publication" if printing.get("publication_medium") == "online" else "Print journal issue"
+                src = source(q, "MED:" + printing["pmid"], section, row["decision_zh"])
                 version = ledger.add("versions", dict(version_id=row["cited_version_id"],
                     work_id=row["cited_work_id"], version_type="version_of_record",
-                    version_date=printing["year"], identifiers={"pmid": printing["pmid"], "doi": row["doi"]},
+                    version_date=printing.get("version_date", printing["year"]), identifiers={"pmid": printing["pmid"], "doi": row["doi"]},
                     source=src, url=f"https://europepmc.org/article/MED/{printing['pmid']}",
                     file_records=[], verification_status="source_supported",
                     related_version_ids=[digital["version_id"]], version_materialization="bibliographic_only",
