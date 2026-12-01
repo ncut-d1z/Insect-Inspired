@@ -38,6 +38,7 @@ def execute(mode, start):
         5120: "lindner-motion", 5248: "thibos-grating",
         5376: "hol-motion", 5504: "kathman-haltere",
         5632: "apps-locomotion", 5760: "harischandra-feedback",
+        5888: "jalaleddini-fusimotor", 6016: "ogihara-quail",
     }.get(start)
     version = {
         0: "01", 256: "02", 512: "03", 768: "04",
@@ -46,6 +47,7 @@ def execute(mode, start):
         5120: "21",
         5376: "22",
         5632: "23",
+        5888: "24",
     }.get(start)
     driver.execute(mode, start, focal_name=focal, version_round=version)
 
