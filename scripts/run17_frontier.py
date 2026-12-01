@@ -23,8 +23,8 @@ def execute(mode, start):
     driver.Canonical.checkpoint = CP
     driver.Canonical.id_prefix = "R17"
     driver.Canonical.metadata_prefixes = (*driver.Canonical.metadata_prefixes, driver.IDENTITIES)
-    focal = {0: "prokop", 128: "gray", 256: "clark", 384: "pfeffer"}.get(start)
-    version = {0: "01", 256: "02"}.get(start)
+    focal = {0: "prokop", 128: "gray", 256: "clark", 384: "pfeffer", 512: "schaafsma", 640: "merchant"}.get(start)
+    version = {0: "01", 256: "02", 512: "03"}.get(start)
     driver.execute(mode, start, focal_name=focal, version_round=version)
 
 

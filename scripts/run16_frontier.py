@@ -3,6 +3,7 @@ import argparse
 from functools import partial
 import subprocess
 
+from integrate_run10_references import source
 from run10_reference_records import doi, norm, token
 from run11_reference_inventory import receipt
 from run11_source_limits import private_directory
@@ -102,7 +103,8 @@ def register_version_reviews(ledger, path):
     task_ids = {row["task_id"] for row in items}
     latest = {row["task_id"]: row for row in matching_logical("tasks.jsonl", {"task_id": task_ids})}
     ledger.latest.update(latest)
-    version_ids = {row["cited_version_id"] for row in items if row["confirmed"]}
+    version_ids = {(row["print_version"]["related_version_id"] if row.get("print_version")
+                    else row["cited_version_id"]) for row in items if row["confirmed"]}
     versions = {row["version_id"]: row for row in iter_logical("versions.jsonl")
                 if row["version_id"] in version_ids}
     for row in items:
@@ -121,7 +123,22 @@ def register_version_reviews(ledger, path):
         event["supporting_record_ids"].extend(x for x in [review_id, row["occurrence_id"]]
                                                 if x not in event["supporting_record_ids"])
         if row["confirmed"]:
-            version = versions[row["cited_version_id"]]
+            printing = row.get("print_version")
+            if printing:
+                digital = versions[printing["related_version_id"]]
+                if digital["work_id"] != row["cited_work_id"] or digital["identifiers"]["doi"] != row["doi"]:
+                    raise ValueError(f"Digital record changed {row['task_id']}")
+                q = receipt(printing["med_query"])
+                src = source(q, "MED:" + printing["pmid"], "Print journal issue", row["decision_zh"])
+                version = ledger.add("versions", dict(version_id=row["cited_version_id"],
+                    work_id=row["cited_work_id"], version_type="version_of_record",
+                    version_date=printing["year"], identifiers={"pmid": printing["pmid"], "doi": row["doi"]},
+                    source=src, url=f"https://europepmc.org/article/MED/{printing['pmid']}",
+                    file_records=[], verification_status="source_supported",
+                    related_version_ids=[digital["version_id"]], version_materialization="bibliographic_only",
+                    field_states={}, notes=f"{printing['journal']} {printing['year']}, {printing['volume']}({printing['issue']}), {printing['pages']}"))
+            else:
+                version = versions[row["cited_version_id"]]
             if version["work_id"] != row["cited_work_id"] or version["identifiers"]["doi"] != row["doi"]:
                 raise ValueError(f"Cited version changed {row['task_id']}")
             event["cursor"] = None
