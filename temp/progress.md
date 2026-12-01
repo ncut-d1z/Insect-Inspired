@@ -2,7 +2,7 @@
 
 ## RUN-0018 续研
 
-从 CP-0019 候选的暂停回执恢复，补齐 Okado1990 批次的 10 组身份查询并规范入库 128 篇。后续从 Arendt2001 接续。最近有效检查点仍为 CP-0015。[研究进度](reports/P3-P6-RUN0018.md) · [续研队列](reports/RUN-0018-next-frontier.json)
+从 CP-0019 候选的暂停回执恢复，已规范入库 Okado1990 和 Arendt2001 起的两批共 256 篇。后续从 HEILIGENBERG1973 接续。最近有效检查点仍为 CP-0015。[研究进度](reports/P3-P6-RUN0018.md) · [续研队列](reports/RUN-0018-next-frontier.json)
 
 ## RUN-0017 续研
 
