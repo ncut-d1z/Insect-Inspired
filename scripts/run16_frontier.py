@@ -176,7 +176,8 @@ def register_version_reviews(ledger, path):
                     field_states={}, notes=f"{printing['journal']} {printing['year']}, {volume}, {printing['pages']}"))
             else:
                 version = versions[row["cited_version_id"]]
-            if version["work_id"] != row["cited_work_id"] or version["identifiers"]["doi"] != row["doi"]:
+            registered_doi = doi(version["identifiers"].get("doi") or version["identifiers"].get("DOI"))
+            if version["work_id"] != row["cited_work_id"] or registered_doi != row["doi"]:
                 raise ValueError(f"Cited version changed {row['task_id']}")
             event["cursor"] = None
             event["normalized_parameters"].update(cited_manifestation=version["version_id"],
