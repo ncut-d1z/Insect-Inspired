@@ -1,5 +1,6 @@
 """Acquire, reconcile and register ordered cohorts from the recovered CP17 frontier."""
 import argparse
+from difflib import SequenceMatcher
 from functools import partial
 import subprocess
 
@@ -66,7 +67,15 @@ class Canonical(PreviousCanonical):
                           if literal else volume == norm(record.get("venue")))
         # A citation can omit the chapter title and give the volume and complete chapter page span.
         if literal and volume == norm(record.get("venue")) and "-" in pages:
-            source_matches = source_matches or (volume in literal and surname in literal and norm(pages) in literal)
+            full_span = volume in literal and norm(pages) in literal
+            source_matches = source_matches or (full_span and surname in literal)
+            if not author_matches and source_matches and full_span and title in literal:
+                # Require the chapter title and two corroborating coauthors when the lead name differs.
+                coauthors = {norm(a.get("lastName")) for a in authors[1:]} - {surname}
+                corroborating = {name for name in coauthors if len(name) >= 3 and name in literal}
+                lead = norm(str(raw.get("author") or "").partition(" ")[0])
+                author_matches = (len(corroborating) >= 2
+                                  and SequenceMatcher(None, lead, surname, autojunk=False).ratio() >= 0.9)
         return (record.get("document_type") == "book-chapter" and bool(title)
                 and bool(volume) and source_matches
                 and str(raw.get("year") or "") == str(record.get("year") or "")
