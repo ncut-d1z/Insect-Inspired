@@ -588,7 +588,10 @@ class Batch:
                      recorded_at_utc=q["completed_at_utc"],queried_date=date,field_states=fs)
             if sid=="orcid" and "retained_work_entries" in q:
                 require(q["retained_work_entries"]==len(records),"Public ORCID work selection differs from the receipt")
-                row["coverage_note"]="返回总数为 ORCID 公开作品组数。结果标识只列本次已核对的论文，保留条目数见查询回执。"
+                if q.get("count_scope") == "retained_exact_doi_title_matches":
+                    row["coverage_note"] = "计数仅涵盖本次保存的 DOI 与题名匹配条目。"
+                else:
+                    row["coverage_note"] = "返回总数为 ORCID 公开作品组数。结果标识只列本次已核对的论文，保留条目数见查询回执。"
             if time_status=="unavailable_exact":
                 row.update(status="partial",verification_status="source_supported",
                            coverage_note="请求发生但原始时间与响应未保存。仅审计该请求，不认定取得任何结果。")
