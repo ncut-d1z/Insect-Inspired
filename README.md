@@ -689,7 +689,7 @@ P1 还必须执行以下受控正/反例测试，不将虚构测试数据写入�
 
 ## 10. 路线图及门禁
 
-执行状态统一记录于 [进度追踪](temp/progress.md)。最近有效检查点为 [CP-0015](temp/snapshots/checkpoints/CP-0015.json)。[CP-0016](temp/reports/P3-P6-CP0016.md) 和 [CP-0017](temp/reports/P3-P6-CP0017.md) 保存已归档的研究增量。[CP-0018 候选](temp/validation/cp18-partial-validation.json) 按预算到期归档。当前从 [RUN-0017 续研队列](temp/reports/RUN-0017-next-frontier.json) 的下一未入库工单继续。
+执行状态统一记录于 [进度追踪](temp/progress.md)。最近有效检查点为 [CP-0015](temp/snapshots/checkpoints/CP-0015.json)。[CP-0016](temp/reports/P3-P6-CP0016.md) 和 [CP-0017](temp/reports/P3-P6-CP0017.md) 保存已归档的研究增量。[CP-0018 候选](temp/validation/cp18-partial-validation.json) 按预算到期归档。[CP-0019 候选](temp/validation/cp19-partial-validation.json) 因 RUN-0017 达到来源请求上限而归档。[续研队列](temp/reports/RUN-0017-next-frontier.json) 保存首个未入库工单，[暂停与续研回执](temp/reports/RUN-0017-budget-pause.json) 保存该批已核对和待查询的身份组。
 
 | 阶段 | 输入 | 任务及验收产物 | 门禁 |
 | --- | --- | --- | --- |

@@ -4,6 +4,8 @@
 
 从 CP-0018 候选已回读的 1,152 篇及 Prokop1994 工单继续。最近有效检查点仍为 CP-0015。[本轮进度](reports/P3-P6-RUN0017.md) · [续研队列](reports/RUN-0017-next-frontier.json)
 
+RUN-0017 已达到 2,000 次来源请求上限。CP-0019 候选按 `paused_budget` 归档。规范入库游标停在第 7,296 篇，下一工单为 Okado1990。该批 19 组身份查询已有 9 组成功回执，余 10 组待查询。[暂停与续研回执](reports/RUN-0017-budget-pause.json) · [归档回执](validation/cp19-partial-validation.json)
+
 ## RUN-0016 归档
 
 从 CP-0017 已归档的规范数据和 Temizer2015 恢复。CP-0015 仍为最近有效检查点。当前规范计数、来源缺口和最新游标见[本轮研究进度](reports/P3-P6-RUN0016.md)及[续研队列](reports/RUN-0016-next-frontier.json)。
