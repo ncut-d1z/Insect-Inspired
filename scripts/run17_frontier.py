@@ -34,10 +34,12 @@ def execute(mode, start):
         3584: "warrant-nocturnal", 3712: "wylie-flow", 3840: "kaminiarz", 3968: "ibbotson",
         4096: "moller-landmark", 4224: "currier-orient", 4352: "ekeberg-swim", 4480: "helmbrecht",
         4608: "bender-saccade", 4736: "gebehart-reflex",
+        4864: "wolf-turn", 4992: "burr-flow",
     }.get(start)
     version = {
         0: "01", 256: "02", 512: "03", 768: "04",
         1024: "05", 1280: "06", 1536: "07", 1792: "08", 2048: "09", 2304: "10", 2560: "11", 2816: "12", 3072: "13", 3328: "14", 3584: "15", 3840: "16", 4096: "17", 4352: "18", 4608: "19",
+        4864: "20",
     }.get(start)
     driver.execute(mode, start, focal_name=focal, version_round=version)
 

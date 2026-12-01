@@ -137,13 +137,16 @@ def register_version_reviews(ledger, path):
                 q = receipt(printing["med_query"])
                 section = "Dated online journal publication" if printing.get("publication_medium") == "online" else "Print journal issue"
                 src = source(q, "MED:" + printing["pmid"], section, row["decision_zh"])
+                volume = printing["volume"]
+                if printing.get("issue"):
+                    volume += f"({printing['issue']})"
                 version = ledger.add("versions", dict(version_id=row["cited_version_id"],
                     work_id=row["cited_work_id"], version_type="version_of_record",
                     version_date=printing.get("version_date", printing["year"]), identifiers={"pmid": printing["pmid"], "doi": row["doi"]},
                     source=src, url=f"https://europepmc.org/article/MED/{printing['pmid']}",
                     file_records=[], verification_status="source_supported",
                     related_version_ids=[digital["version_id"]], version_materialization="bibliographic_only",
-                    field_states={}, notes=f"{printing['journal']} {printing['year']}, {printing['volume']}({printing['issue']}), {printing['pages']}"))
+                    field_states={}, notes=f"{printing['journal']} {printing['year']}, {volume}, {printing['pages']}"))
             else:
                 version = versions[row["cited_version_id"]]
             if version["work_id"] != row["cited_work_id"] or version["identifiers"]["doi"] != row["doi"]:
