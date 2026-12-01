@@ -53,18 +53,25 @@ class Canonical(PreviousCanonical):
     def chapter_matches(raw, record):
         authors = record.get("authors") or []
         surname = norm(authors[0].get("lastName")) if authors else ""
-        first_page = str(record.get("pages") or "").split("-", 1)[0].strip()
+        initials = "".join(part[0] for part in (authors[0].get("firstName") or "").split()) if authors else ""
+        author = norm(raw.get("author"))
+        author_matches = author.startswith(surname) or author == norm(initials) + surname
+        pages = str(record.get("pages") or "")
+        first_page = pages.split("-", 1)[0].strip()
         title = norm(record.get("title"))
         volume = norm(raw["volume-title"])
         literal = norm(raw.get("unstructured"))
         # Crossref can register the series as the venue while the citing list names the volume.
         source_matches = (title in literal and volume in literal and title != volume
                           if literal else volume == norm(record.get("venue")))
+        # A citation can omit the chapter title and give the volume and complete chapter page span.
+        if literal and volume == norm(record.get("venue")) and "-" in pages:
+            source_matches = source_matches or (volume in literal and surname in literal and norm(pages) in literal)
         return (record.get("document_type") == "book-chapter" and bool(title)
                 and bool(volume) and source_matches
                 and str(raw.get("year") or "") == str(record.get("year") or "")
                 and bool(first_page) and str(raw.get("first-page") or "").strip() == first_page
-                and len(surname) >= 3 and norm(raw.get("author")).startswith(surname))
+                and len(surname) >= 3 and author_matches)
 
 
 def query(key, *args, cohort=None, **kwargs):
