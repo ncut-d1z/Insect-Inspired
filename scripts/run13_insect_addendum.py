@@ -115,7 +115,11 @@ def register(ledger, *, report_path=REPORT, primary=PRIMARY, run_id=RUN, id_pref
                 if not r["publication_affiliations"]:continue
                 reason="保留署名机构书目字符串，正式机构及项目身份继续核验。"
                 if state in ("pending","restricted","retryable_error"):state="partial"
-            queries=r["query_ids"] if dim=="abstract" else r.get("byline_query_ids",[primary_query])
+            queries=[primary_query]
+            if dim=="abstract":
+                queries=r["query_ids"]
+            elif dim in ("authors","affiliations_projects"):
+                queries=r.get("byline_query_ids",queries)
             event=ledger.task(tid,wid,dim,reason,state,queries)
             event["supporting_record_ids"].append(rid)
             event["normalized_parameters"]["insect_vision_addendum"]=label
