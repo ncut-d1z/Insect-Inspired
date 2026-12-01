@@ -43,6 +43,7 @@ def execute(mode, start):
         6400: "takemura-motion", 6528: "weber-wing",
         6656: "chapman-migration", 6784: "meng-flow",
         6912: "barraza-flow", 7040: "krauzlis-pursuit",
+        7168: "collett-compass",
     }.get(start)
     version = {
         0: "01", 256: "02", 512: "03", 768: "04",
@@ -56,6 +57,7 @@ def execute(mode, start):
         6400: "26",
         6656: "27",
         6912: "28",
+        7168: "29",
     }.get(start)
     driver.execute(mode, start, focal_name=focal, version_round=version)
 
