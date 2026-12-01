@@ -122,7 +122,8 @@ def recover_empty(owners, coverage, control, prefix, postponed, titles, requeste
     return literal,flags
 
 
-def run(start, count, *, run_id=RUN, checkpoint=CP, state_path=STATE, reports=REPORTS, requester=query, dataset_reader=iter_logical):
+def run(start, count, *, run_id=RUN, checkpoint=CP, state_path=STATE, reports=REPORTS,
+        requester=query, dataset_reader=iter_logical, previous_report=None):
     timer = monotonic()
     state=read(state_path)
     frontier=ROOT/state["source_frontier"]
@@ -139,7 +140,12 @@ def run(start, count, *, run_id=RUN, checkpoint=CP, state_path=STATE, reports=RE
             raise ValueError("Stored receipt changed")
         return
     if start and not any(p.stem.endswith(f"-{start:05d}") for p in reports.glob("*.json")):
-        raise ValueError("Earlier ordered receipt slice is missing")
+        if previous_report is None:
+            raise ValueError("Earlier ordered receipt slice is missing")
+        earlier = read(previous_report)
+        if (earlier["next_index"] != start or earlier["frontier_sha256"] != state["source_frontier_sha256"]
+                or not all(digest(ROOT / p) == h for p, h in earlier["input_receipts"].items())):
+            raise ValueError("Inherited source receipt does not precede the requested slice")
     owners=queue[start:end]
     wanted={r["work_id"] for r in owners}
     titles={w["work_id"]:[w["canonical_title"],*w["title_variants"]] for w in dataset_reader("works.jsonl") if w["work_id"] in wanted}

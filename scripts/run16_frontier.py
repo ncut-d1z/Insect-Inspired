@@ -276,7 +276,7 @@ def register(start, end, state_path, frontier_path, queue, *, focal_name=None, v
                 stage_publisher=keep_history)
 
 
-def execute(mode, start, *, focal_name=None, version_round=None):
+def execute(mode, start, *, focal_name=None, version_round=None, previous_report=None):
     state_path = STATE.with_stem(f"{RUN}-extended") if RUN == "RUN-0016" and start >= 256 else STATE
     state = read(state_path)
     frontier = ROOT / state["source_frontier"]
@@ -288,7 +288,7 @@ def execute(mode, start, *, focal_name=None, version_round=None):
         raise ValueError("Use a saved ordered 128-parent cohort")
     if mode == "source":
         run(start, end - start, run_id=RUN, checkpoint=CP, state_path=state_path, reports=REPORTS,
-            requester=query)
+            requester=query, previous_report=previous_report)
         alternate_search(queue[start:end], REPORTS / f"{label(start, end)}.json", query, RUN)
     elif mode == "plan":
         negatives = {}

@@ -134,7 +134,14 @@ def execute(mode, cursor, **review):
             raise ValueError("The previous run already saved the initial source report and identity plan")
         resume_inherited(mode, state, **review)
         return
-    driver.execute(mode, cursor, **review)
+    previous_report = None
+    if mode == "source" and cursor == state["initial_parent_cursor"] + state["parents_per_batch"]:
+        batch, _ = inherited(state)
+        canonical = read(driver.TRANSACTIONS / f"{batch['cohort']}.json")
+        if canonical["next_index"] != cursor:
+            raise ValueError("The inherited cohort has not been registered through this cursor")
+        previous_report = ROOT / batch["source_report"]
+    driver.execute(mode, cursor, previous_report=previous_report, **review)
 
 
 if __name__ == "__main__":
