@@ -5,7 +5,7 @@ from functools import partial
 import run16_frontier as driver
 from run10_reference_records import request_identities, token
 from run17_resume import restore
-from search_run11_bibliography import OUT, ROOT, TEMP, digest, read, stamp, write
+from search_run11_bibliography import ROOT, TEMP, digest, read, request, stamp, write
 
 RUN, CP = "RUN-0018", "CP-0020"
 STATE = TEMP / "runs" / f"{RUN}.json"
@@ -13,6 +13,10 @@ PREVIOUS_RECEIPT = TEMP / "validation/cp19-partial-validation.json"
 PREVIOUS_IDENTITY_PREFIX = "Q-RUN17-ID-"
 IDENTITY_PREFIX = "Q-RUN18-ID-"
 SOURCE_CODES = {"crossref": "CR", "europepmc": "EP", "openalex": "OA"}
+
+
+def query(key, *args, **kwargs):
+    return request(key, *args, run_id=RUN, checkpoint=CP, **kwargs)
 
 
 class Canonical(driver.Canonical):
@@ -137,9 +141,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("start", "source", "plan", "hydrate", "register"))
     parser.add_argument("cursor_or_revision")
+    parser.add_argument("--focal-name")
+    parser.add_argument("--version-round")
     args = parser.parse_args()
     if args.mode == "start":
         state = start(args.cursor_or_revision)
         print(state["run_id"], state["next_parent"]["task_id"], state["next_backward_count"], flush=True)
     else:
-        execute(args.mode, int(args.cursor_or_revision))
+        execute(args.mode, int(args.cursor_or_revision), focal_name=args.focal_name,
+                version_round=args.version_round)
