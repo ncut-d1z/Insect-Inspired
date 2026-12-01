@@ -2,7 +2,7 @@
 
 ## RUN-0018 续研
 
-从 CP-0019 候选的暂停回执恢复，已规范入库从 Okado1990 至 DOI 10.1007/bf00319509 起始批次的十五批共 1,920 篇。后续从 MEADOWS1974 接续。最近有效检查点仍为 CP-0015。[研究进度](reports/P3-P6-RUN0018.md) · [续研队列](reports/RUN-0018-next-frontier.json)
+从 CP-0019 候选的暂停回执恢复，已规范入库从 Okado1990 至 MEADOWS1974 起始批次的十六批共 2,048 篇。后续从 Priebe2001 接续。最近有效检查点仍为 CP-0015。[研究进度](reports/P3-P6-RUN0018.md) · [续研队列](reports/RUN-0018-next-frontier.json)
 
 ## RUN-0017 续研
 
