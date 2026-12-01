@@ -134,16 +134,27 @@ def register_version_reviews(ledger, path):
                 digital = versions[printing["related_version_id"]]
                 if digital["work_id"] != row["cited_work_id"] or doi(digital["identifiers"].get("doi") or digital["identifiers"].get("DOI")) != row["doi"]:
                     raise ValueError(f"Digital record changed {row['task_id']}")
-                q = receipt(printing["med_query"])
                 section = "Dated online journal publication" if printing.get("publication_medium") == "online" else "Print journal issue"
-                src = source(q, "MED:" + printing["pmid"], section, row["decision_zh"])
-                volume = printing["volume"]
+                identifiers = {"doi": row["doi"]}
+                if publisher_query := printing.get("publisher_query"):
+                    q = receipt(publisher_query)
+                    if q["source_id"] != "publisher":
+                        raise ValueError(f"Expected publisher bibliography {row['task_id']}")
+                    locator = row["doi"]
+                    url = "https://doi.org/" + locator
+                else:
+                    q = receipt(printing["med_query"])
+                    identifiers["pmid"] = printing["pmid"]
+                    locator = "MED:" + printing["pmid"]
+                    url = f"https://europepmc.org/article/MED/{printing['pmid']}"
+                src = source(q, locator, section, row["decision_zh"])
+                volume = str(printing["volume"])
                 if printing.get("issue"):
                     volume += f"({printing['issue']})"
                 version = ledger.add("versions", dict(version_id=row["cited_version_id"],
                     work_id=row["cited_work_id"], version_type="version_of_record",
-                    version_date=printing.get("version_date", printing["year"]), identifiers={"pmid": printing["pmid"], "doi": row["doi"]},
-                    source=src, url=f"https://europepmc.org/article/MED/{printing['pmid']}",
+                    version_date=printing.get("version_date", printing["year"]), identifiers=identifiers,
+                    source=src, url=url,
                     file_records=[], verification_status="source_supported",
                     related_version_ids=[digital["version_id"]], version_materialization="bibliographic_only",
                     field_states={}, notes=f"{printing['journal']} {printing['year']}, {volume}, {printing['pages']}"))
