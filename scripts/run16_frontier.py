@@ -202,7 +202,7 @@ def register(start, end, state_path, frontier_path, queue, *, focal_name=None, v
             if digest(evidence) != checksum:
                 raise ValueError(f"Cited-version evidence changed {name}")
             inputs.add(evidence)
-            if evidence.parent == OUT and evidence.name.startswith("Q-RUN16-"):
+            if evidence.parent == OUT and evidence.name.startswith(f"Q-RUN{int(RUN[4:])}-"):
                 lookups.add(evidence)
     for p in inputs | lookups:
         rel = p.relative_to(ROOT).as_posix()
