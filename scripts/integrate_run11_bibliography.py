@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 from integrate_run10_references import Batch, nonapplicable
-from run10_reference_records import doi, fields, identifiers, norm, token
+from run10_reference_records import cross_metadata, doi, fields, identifiers, norm, token
 from run11_reference_inventory import BATCHES, SUPPLEMENT, manifest, preferred, queue_inputs, raw_ids, receipt, source_pages
 from run9_metadata_transaction import apply_batch
 from search_run11_bibliography import CP, OUT, ROOT, RUN, SCOPE, TEMP, WIDTH, digest, read, stamp
@@ -187,6 +187,15 @@ class Canonical(Batch):
                 if len(versions)>1:
                     primary=doi(work.get("doi")) or owner.get("epmc") or owner.get("openalex")
                     versions=[v for v in versions if primary in identifiers(v)]
+                if len(versions)>1:
+                    # A DOI can identify both a historical print record and a dated digital deposit.
+                    deposits=[(q,parent) for q,kind,refs,parent,_ in pages if refs
+                              and kind=="deposited" and q["source_id"]=="crossref"]
+                    if len(deposits)==sum(bool(refs) for _,_,refs,_,_ in pages):
+                        dates={cross_metadata(r)["date"] for q,parent in deposits
+                               for r in q["records"] if doi(r.get("DOI"))==doi(parent)}
+                        if len(dates)==1 and None not in dates:
+                            versions=[v for v in versions if v["version_date"] in dates]
                 assert len(versions)==1,("Unbound bibliography registration",wid,len(versions))
                 version=versions[0]
             known=defaultdict(set);unresolved=Counter();positions=Counter();status=Counter();edges_added=0
