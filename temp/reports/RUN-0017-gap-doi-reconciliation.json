@@ -1,0 +1,51 @@
+{
+  "run_id": "RUN-0017",
+  "checkpoint_id": "CP-0019",
+  "maintenance_only": true,
+  "query_ids": [
+    "Q-RUN17-GAP-EXACT-DOI-01-A1"
+  ],
+  "added_counts": {
+    "queries": 1,
+    "source-observations": 1,
+    "tasks": 8
+  },
+  "input_receipts": {
+    "temp/query-results/Q-RUN17-GAP-EXACT-DOI-01-A1.json": "cba61ccc99b104263ed723def7ef09da838a19108cf38d2e49148234daa1d7c7"
+  },
+  "before_commit": "e8d02f57077ef5b2f3f8a4bf4e4a476ecbc7b4cd",
+  "datasets": {
+    "queries": {
+      "logical_records": 5721,
+      "logical_sha256": "d4159056d53540ad0ce514fd3e217e12ef3846ddeb8ff638354250977273fcaf",
+      "replacements": [],
+      "appended_ids": [
+        "Q-RUN17-GAP-EXACT-DOI-01-A1"
+      ]
+    },
+    "source-observations": {
+      "logical_records": 5722,
+      "logical_sha256": "df542dbe3b9afd67ad51f872a04a087fe7d91dd6eb8bb1eccf61083b98e53999",
+      "replacements": [],
+      "appended_ids": [
+        "OBS-Q-RUN17-GAP-EXACT-DOI-01-A1"
+      ]
+    },
+    "tasks": {
+      "logical_records": 3001118,
+      "logical_sha256": "e802049184860954546439ef86e990b80af65a302f9fd56e75409017d035b911",
+      "replacements": [],
+      "appended_ids": [
+        "T-references-W-R11-b484389f8e27fe8c95a2",
+        "T-references-W-R11-92d750bba86cf1f9d8d9",
+        "T-references-W-R11-0f5aea69f1837398d7e4",
+        "T-references-W-R11-7246018f65708983aad6",
+        "T-references-W-R11-03a0cf0825de3026734f",
+        "T-references-W-R11-97c80ab00d78475ba300",
+        "T-references-W-R11-b7a780ca7f22dbc42fc8",
+        "T-references-W-R11-1e6b1f76f93cd06477b3"
+      ]
+    }
+  },
+  "checkpoint_status": "pending_validation"
+}
