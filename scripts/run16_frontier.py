@@ -174,10 +174,11 @@ def register_version_reviews(ledger, path):
     return report["counts"]
 
 
-def register(start, end, state_path, frontier_path, queue, *, focal_name=None, version_round=None):
+def register(start, end, state_path, frontier_path, queue, *, focal_name=None, version_round=None,
+             initial_cursor=0, inherited_identity_receipts=()):
     TRANSACTIONS.mkdir(exist_ok=True)
     prior = sorted(TRANSACTIONS.glob("*.json"))
-    if start != (read(prior[-1])["next_index"] if prior else 0):
+    if start != (read(prior[-1])["next_index"] if prior else initial_cursor):
         raise ValueError("Canonical cursor differs")
     data, inputs, lookups = rows(start, end, state_path=state_path, reports=REPORTS)
     cohort = label(start, end)
@@ -185,13 +186,15 @@ def register(start, end, state_path, frontier_path, queue, *, focal_name=None, v
     inputs.add(plan_path)
     cohort_files = set(committed(f"{IDENTITIES}{cohort}-"))
     names = {p.stem for p in cohort_files}
+    inherited_groups = {p.stem.split("-", 2)[2].rsplit("-A", 1)[0] for p in inherited_identity_receipts}
     for group in read(plan_path)["groups"]:
         provider = group["provider"]
         code = {"crossref": "CR", "europepmc": "EP", "openalex": "OA"}[provider]
-        key = f"{IDENTITIES}{cohort}-{code}-{token(*group['ids'])}-A1"
-        if key not in names and not deferred(provider, private_directory(RUN)):
+        group_key = f"ID-{cohort}-{code}-{token(*group['ids'])}"
+        key = f"{IDENTITIES}{group_key.removeprefix('ID-')}-A1"
+        if key not in names and group_key not in inherited_groups and not deferred(provider, private_directory(RUN)):
             raise ValueError(f"Missing identity receipt {key}")
-    lookups.update(cohort_files)
+    lookups.update(cohort_files, inherited_identity_receipts)
     if RUN == "RUN-0016":
         focal_name = {0: "temizer", 384: "movshon", 640: "bastian", 768: "enriquez", 896: "ritzmann", 1024: "pansopha"}.get(start)
     if focal_name:
@@ -304,7 +307,8 @@ def execute(mode, start, *, focal_name=None, version_round=None):
                 requester=partial(query, cohort=cohort))
     else:
         register(start, end, state_path, state["source_frontier"], queue,
-                 focal_name=focal_name, version_round=version_round)
+                 focal_name=focal_name, version_round=version_round,
+                 initial_cursor=state.get("initial_parent_cursor", 0))
 
 
 if __name__ == "__main__":
