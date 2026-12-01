@@ -36,7 +36,7 @@ class Canonical(PreviousCanonical):
 
     def resolve(self, raw, query_record, owner, relation):
         if (query_record["source_id"] == "crossref" and raw.get("volume-title")
-                and not any(raw.get(key) for key in ("article-title", "chapter-title", "unstructured"))):
+                and not any(raw.get(key) for key in ("article-title", "chapter-title"))):
             identifier = doi(raw.get("DOI"))
             registered = [record for record, source in self.metas.get(identifier, ())
                           if source["source_id"] == "crossref" and record.get("doi") == identifier]
@@ -54,8 +54,14 @@ class Canonical(PreviousCanonical):
         authors = record.get("authors") or []
         surname = norm(authors[0].get("lastName")) if authors else ""
         first_page = str(record.get("pages") or "").split("-", 1)[0].strip()
-        return (record.get("document_type") == "book-chapter" and bool(record.get("title"))
-                and norm(raw["volume-title"]) == norm(record.get("venue"))
+        title = norm(record.get("title"))
+        volume = norm(raw["volume-title"])
+        literal = norm(raw.get("unstructured"))
+        # Crossref can register the series as the venue while the citing list names the volume.
+        source_matches = (title in literal and volume in literal and title != volume
+                          if literal else volume == norm(record.get("venue")))
+        return (record.get("document_type") == "book-chapter" and bool(title)
+                and bool(volume) and source_matches
                 and str(raw.get("year") or "") == str(record.get("year") or "")
                 and bool(first_page) and str(raw.get("first-page") or "").strip() == first_page
                 and len(surname) >= 3 and norm(raw.get("author")).startswith(surname))
