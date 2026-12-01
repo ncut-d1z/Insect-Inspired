@@ -30,11 +30,11 @@ def execute(mode, start):
         1536: "neriec", 1664: "lee", 1792: "dill", 1920: "smith-flow",
         2048: "xiao", 2176: "kohn", 2304: "muller-waves", 2432: "chan-haltere",
         2560: "burdohan", 2688: "maurange", 2816: "gilmore", 2944: "ichikawa",
-        3072: "pratt", 3200: "cooper-nav",
+        3072: "pratt", 3200: "cooper-nav", 3328: "tsai-walk", 3456: "triphan",
     }.get(start)
     version = {
         0: "01", 256: "02", 512: "03", 768: "04",
-        1024: "05", 1280: "06", 1536: "07", 1792: "08", 2048: "09", 2304: "10", 2560: "11", 2816: "12", 3072: "13",
+        1024: "05", 1280: "06", 1536: "07", 1792: "08", 2048: "09", 2304: "10", 2560: "11", 2816: "12", 3072: "13", 3328: "14",
     }.get(start)
     driver.execute(mode, start, focal_name=focal, version_round=version)
 
