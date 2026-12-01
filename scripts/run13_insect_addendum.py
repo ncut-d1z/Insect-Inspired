@@ -94,8 +94,9 @@ def register(ledger, *, report_path=REPORT, primary=PRIMARY, run_id=RUN, id_pref
     tids={"T-"+dim+"-"+wid for wid in target for dim in dims}
     for t in matching_logical("tasks.jsonl", {"task_id":tids}):
         ledger.latest[t["task_id"]]=t
-    q=read(OUT/(primary+".json"))
     for wid,r in target.items():
+        primary_query=r.get("primary",primary)
+        q=read(OUT/(primary_query+".json"))
         old=works[wid];cur=ledger.changes["works"].get(wid,(old,old))[1];w=deepcopy(cur)
         if w["abstract_items"]:raise ValueError("Abstract Work changed "+wid)
         note=r["review"];rid="MR-"+id_prefix+"-INSECT-"+token(wid)
@@ -114,12 +115,16 @@ def register(ledger, *, report_path=REPORT, primary=PRIMARY, run_id=RUN, id_pref
                 if not r["publication_affiliations"]:continue
                 reason="保留署名机构书目字符串，正式机构及项目身份继续核验。"
                 if state in ("pending","restricted","retryable_error"):state="partial"
-            event=ledger.task(tid,wid,dim,reason,state,r["query_ids"] if dim=="abstract" else [primary])
+            queries=r["query_ids"] if dim=="abstract" else r.get("byline_query_ids",[primary_query])
+            event=ledger.task(tid,wid,dim,reason,state,queries)
             event["supporting_record_ids"].append(rid)
-            event["normalized_parameters"].update(insect_vision_addendum=label,publication_pmid=r["pmid"])
+            event["normalized_parameters"]["insect_vision_addendum"]=label
+            if r.get("pmid"):
+                event["normalized_parameters"]["publication_pmid"]=r["pmid"]
             w["dimension_status"][dim]=state
         if note:
-            src=source(q,"MED:"+r["pmid"],"Published abstract",note["boundary"])
+            identifier=r.get("abstract_source_identifier") or "MED:"+r["pmid"]
+            src=source(q,identifier,"Published abstract",note["boundary"])
             w["abstract_items"].append(dict(status="chinese_summary_from_abstract",text=note["summary_zh"],source=src,
                 version_id=r["version_id"],license="Original Chinese summary; source abstract not reproduced.",summarizer="Codex 摘要复核",
                 date=report["reviewed_at_utc"][:10],source_language="en",verification_status="source_supported"))
