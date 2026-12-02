@@ -2,7 +2,7 @@
 
 ## RUN-0019 续研
 
-CP-0020 候选已因六小时预算到期按 invalid / paused_budget 归档。RUN-0019 已规范入库 Amende2005 起的 1,152 篇，后续从 Beier1984 接续。目标检查点为 CP-0021。最近有效检查点为 CP-0015。[CP-0020 归档](validation/cp20-partial-validation.json) · [本轮进度](reports/P3-P6-RUN0019.md) · [续研队列](reports/RUN-0019-next-frontier.json)
+CP-0020 候选已因六小时预算到期按 invalid / paused_budget 归档。RUN-0019 已规范入库 Amende2005 起的 1,280 篇，后续从 Mrosovsky1977 接续。目标检查点为 CP-0021。最近有效检查点为 CP-0015。[CP-0020 归档](validation/cp20-partial-validation.json) · [本轮进度](reports/P3-P6-RUN0019.md) · [续研队列](reports/RUN-0019-next-frontier.json)
 
 ## RUN-0018 续研
 
