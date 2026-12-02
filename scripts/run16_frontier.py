@@ -177,6 +177,7 @@ def register_version_reviews(ledger, path):
                     file_records=[], verification_status="source_supported",
                     related_version_ids=[digital["version_id"]], version_materialization="bibliographic_only",
                     field_states={}, notes=f"{printing['journal']} {printing['year']}, {volume}, {printing['pages']}"))
+                versions[version["version_id"]] = version
             else:
                 version = versions[row["cited_version_id"]]
             registered_doi = doi(version["identifiers"].get("doi") or version["identifiers"].get("DOI"))
