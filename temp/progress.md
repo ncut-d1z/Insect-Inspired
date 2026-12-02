@@ -1,6 +1,6 @@
 # 当前研究进度
 
-RUN-0020 已从 CP-0021 归档恢复第 35 批的来源、身份及专题复核回执，目标检查点为 CP-0022。[本轮进度](reports/P3-P6-RUN0020.md)
+RUN-0020 已登记 CP-0021 归档的第 35 批共 128 篇，后续从 Friston2003a 接续。目标检查点为 CP-0022。[续研队列](reports/RUN-0020-next-frontier.json)[本轮进度](reports/P3-P6-RUN0020.md)
 
 ## RUN-0019 续研
 
