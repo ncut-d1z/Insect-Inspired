@@ -37,17 +37,22 @@ def inherited_queue(state):
 def restore(revision):
     state = json.loads(at(revision, STATE.relative_to(ROOT).as_posix()))
     previous, base_pending = inherited_queue(state)
+    return restore_batches(revision, state, previous, base_pending,
+                           RUN, CP, "sha256-bound-run18-continuation-v1")
+
+
+def restore_batches(revision, state, previous, base_pending, run_id, checkpoint, index_format):
     initial = state["initial_parent_cursor"]
     cursor = initial
     appended, slices, added = [], [], Counter()
     files = git("ls-tree", "-r", "--name-only", revision, "--",
-                f"temp/reports/{RUN}-canonical").decode().splitlines()
+                f"temp/reports/{run_id}-canonical").decode().splitlines()
     for path in files:
         raw = at(revision, path)
         batch = json.loads(raw)
         stop = batch["next_index"]
         expected = base_pending[cursor-initial:stop-initial]
-        if (batch["run_id"] != RUN or batch["starting_index"] != cursor or stop <= cursor
+        if (batch["run_id"] != run_id or batch["starting_index"] != cursor or stop <= cursor
                 or len(expected) != stop-cursor
                 or [row["task_id"] for row in batch["coverage"]] != [row["task_id"] for row in expected]):
             raise ValueError(f"Noncontiguous cohort {path}")
@@ -62,7 +67,7 @@ def restore(revision):
     queue_hash = hashlib.sha256()
     for row in pending:
         queue_hash.update(encoded(row) + b"\n")
-    return dict(format="sha256-bound-run18-continuation-v1", run_id=RUN, checkpoint_id=CP,
+    return dict(format=index_format, run_id=run_id, checkpoint_id=checkpoint,
                 base_commit=state["start_commit_sha"], base_worklist_sha256=previous["worklist_sha256"],
                 source_frontier=state["source_frontier"], source_frontier_sha256=state["source_frontier_sha256"],
                 initial_parent_cursor=initial, canonical_parent_cursor=cursor, canonical_parents=cursor-initial,

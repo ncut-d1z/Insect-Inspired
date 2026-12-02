@@ -119,8 +119,9 @@ def merge_gap_coverage(ledger, coverage):
         ledger.modify("reference-coverage", old, merged)
 
 
-def register_version_reviews(ledger, path):
+def register_version_reviews(ledger, path, *, review_run_id=None):
     report = read(path)
+    review_run_id = review_run_id or RUN
     items = report["items"]
     task_ids = {row["task_id"] for row in items}
     latest = {row["task_id"]: row for row in matching_logical("tasks.jsonl", {"task_id": task_ids})}
@@ -138,7 +139,7 @@ def register_version_reviews(ledger, path):
         review_id = review_prefix + token(row["task_id"])
         if review_id in old["supporting_record_ids"]:
             review_id = review_prefix + token(row["task_id"], old["event_sequence"])
-        ledger.add("manual-reviews", dict(review_id=review_id, run_id=RUN,
+        ledger.add("manual-reviews", dict(review_id=review_id, run_id=review_run_id,
             review_type="original_cited_version_bibliography", entity_id=old["entity_id"],
             reviewer="Codex 书目复核", recorded_at_utc=report["reviewed_at_utc"],
             artifact=path.relative_to(ROOT).as_posix(), notes=row["decision_zh"]))
@@ -196,7 +197,7 @@ def register_version_reviews(ledger, path):
 
 
 def register(start, end, state_path, frontier_path, queue, *, focal_name=None, version_round=None,
-             initial_cursor=0, inherited_identity_receipts=()):
+             initial_cursor=0, inherited_identity_receipts=(), inherited_reviews=None):
     TRANSACTIONS.mkdir(exist_ok=True)
     prior = sorted(TRANSACTIONS.glob("*.json"))
     if start != (read(prior[-1])["next_index"] if prior else initial_cursor):
@@ -218,8 +219,11 @@ def register(start, end, state_path, frontier_path, queue, *, focal_name=None, v
     lookups.update(cohort_files, inherited_identity_receipts)
     if RUN == "RUN-0016":
         focal_name = {0: "temizer", 384: "movshon", 640: "bastian", 768: "enriquez", 896: "ritzmann", 1024: "pansopha"}.get(start)
-    if focal_name:
+    reviews = inherited_reviews or {}
+    focal = reviews.get("focal")
+    if focal is None and focal_name:
         focal = TEMP / "reports" / f"{RUN}-{focal_name}-review.json"
+    if focal:
         inputs.add(focal)
         focal_report = read(focal)
         evidence_only = set(focal_report.get("evidence_only_receipts", ()))
@@ -256,15 +260,19 @@ def register(start, end, state_path, frontier_path, queue, *, focal_name=None, v
             gaps.append((owner, prior, extra, {owner["index_query"], owner["literal_query"]}, [page]))
     if RUN == "RUN-0016":
         version_round = {512: "03", 640: "04", 896: "05"}.get(start)
-    if version_round:
+    versions = reviews.get("versions")
+    if versions is None and version_round:
         versions = TEMP / "reports" / f"{RUN}-version-review-{version_round}.json"
+    if versions:
         inputs.add(versions)
-        for name, checksum in read(versions)["input_receipts"].items():
+        version_report = read(versions)
+        query_run = version_report["run_id"] if "versions" in reviews else RUN
+        for name, checksum in version_report["input_receipts"].items():
             evidence = ROOT / name
             if digest(evidence) != checksum:
                 raise ValueError(f"Cited-version evidence changed {name}")
             inputs.add(evidence)
-            if evidence.parent == OUT and evidence.name.startswith(f"Q-RUN{int(RUN[4:])}-"):
+            if evidence.parent == OUT and evidence.name.startswith(f"Q-RUN{int(query_run[4:])}-"):
                 lookups.add(evidence)
     for p in inputs | lookups:
         rel = p.relative_to(ROOT).as_posix()
@@ -277,11 +285,12 @@ def register(start, end, state_path, frontier_path, queue, *, focal_name=None, v
     supplemental_coverage = ledger.register(gaps)
     merge_gap_coverage(ledger, supplemental_coverage)
     side_reviews = {}
-    if focal_name:
+    if focal:
         side_reviews[focal_name] = register_abstracts(ledger, report_path=focal,
-            primary=read(focal)["primary"], run_id=RUN, id_prefix=Canonical.id_prefix)
-    if version_round:
-        side_reviews["versions"] = register_version_reviews(ledger, versions)
+            primary=focal_report["primary"], run_id=focal_report["run_id"] if "focal" in reviews else RUN,
+            id_prefix=Canonical.id_prefix)
+    if versions:
+        side_reviews["versions"] = register_version_reviews(ledger, versions, review_run_id=query_run)
     ledger.account(lookups)
     additions = {k: list(v.values()) for k, v in ledger.adds.items() if v}
     counts = {k: len(v) for k, v in additions.items()}
