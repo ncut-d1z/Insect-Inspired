@@ -45,7 +45,10 @@ def execute(mode, cursor, **review):
     driver.PLANS = TEMP / "reports" / f"{RUN}-identities"
     driver.TRANSACTIONS = TEMP / "reports" / f"{RUN}-canonical"
     driver.IDENTITIES, driver.Canonical = IDENTITIES, Canonical
-    driver.execute(mode, cursor, **review)
+    previous_report = None
+    if mode == "source" and cursor == initial:
+        previous_report = TEMP / "reports/RUN-0018-batches" / f"{driver.label(initial-128, initial)}.json"
+    driver.execute(mode, cursor, previous_report=previous_report, **review)
 
 
 if __name__ == "__main__":
