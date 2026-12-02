@@ -1,5 +1,9 @@
 # 当前研究进度
 
+## RUN-0019 续研
+
+CP-0020 候选已因六小时预算到期按 invalid / paused_budget 归档。RUN-0019 依原队列从 Amende2005 接续，目标检查点为 CP-0021。最近有效检查点为 CP-0015。[CP-0020 归档](validation/cp20-partial-validation.json) · [本轮进度](reports/P3-P6-RUN0019.md) · [续研队列](reports/RUN-0019-next-frontier.json)
+
 ## RUN-0018 续研
 
 从 CP-0019 候选的暂停回执恢复，已规范入库从 Okado1990 至 Krieger2003 起始批次的三十二批共 4,096 篇。后续从 Amende2005 接续。最近有效检查点仍为 CP-0015。[研究进度](reports/P3-P6-RUN0018.md) · [续研队列](reports/RUN-0018-next-frontier.json)
