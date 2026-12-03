@@ -1,6 +1,6 @@
 # 当前研究进度
 
-RUN-0021 从 CP-0022 归档游标接续，已登记十批共 1280 篇，下一项 Bernstein1992。目标检查点为 CP-0023。[续研队列](reports/RUN-0021-next-frontier.json) · [本轮进度](reports/P3-P6-RUN0021.md)
+RUN-0021 从 CP-0022 归档游标接续，已登记十一批共 1408 篇，下一项 Ding2016a。目标检查点为 CP-0023。[续研队列](reports/RUN-0021-next-frontier.json) · [本轮进度](reports/P3-P6-RUN0021.md)
 
 RUN-0020 已登记 4352 篇，包括 CP-0021 归档的 128 篇。CP-0022 候选因人工复核达到上限按 invalid / paused_budget 归档。最近有效检查点为 CP-0015，下一次从 Smith2014a 接续。[CP-0022 归档](validation/cp22-partial-validation.json)[续研队列](reports/RUN-0020-next-frontier.json)[本轮进度](reports/P3-P6-RUN0020.md)
 
