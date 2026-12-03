@@ -47,7 +47,7 @@ def execute(mode, cursor, **review):
     driver.IDENTITIES, driver.Canonical = IDENTITIES, Canonical
     previous_report = None
     if mode == "source" and cursor == initial:
-        previous_report = TEMP / "reports/RUN-0018-batches" / f"{driver.label(initial-128, initial)}.json"
+        previous_report = TEMP / "reports/RUN-0020-batches" / f"{driver.label(initial-128, initial)}.json"
     driver.execute(mode, cursor, previous_report=previous_report, **review)
 
 
