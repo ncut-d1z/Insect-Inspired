@@ -566,7 +566,9 @@ class Batch:
             time_status=q.get("query_time_status","exact")
             date=q["requested_at_utc"][:10] if q["requested_at_utc"] else q["queried_date"]
             api=apis[sid]
-            if sid=="publisher" and "api.elifesciences.org/" in q["endpoint_or_url"]:
+            if sid=="publisher" and q["endpoint_or_url"].startswith("https://doi.org/"):
+                api="Publisher citation metadata"
+            elif sid=="publisher" and "api.elifesciences.org/" in q["endpoint_or_url"]:
                 api="eLife REST article history"
             elif sid=="publisher" and "/elifesciences/elife-article-xml/" in q["endpoint_or_url"]:
                 api="eLife archived JATS bibliography"
