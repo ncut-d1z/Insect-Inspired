@@ -1,6 +1,6 @@
 # 当前研究进度
 
-RUN-0025 从 CP-0026 归档游标 28,800 接续，目标检查点为 CP-0027。已登记二十批共 2,560 篇，下一项 Pauls2014a。[续研队列](reports/RUN-0025-next-frontier.json)
+RUN-0025 从 CP-0026 归档游标 28,800 接续，目标检查点为 CP-0027。已登记二十一批共 2,688 篇，下一项 Zheng2010。[续研队列](reports/RUN-0025-next-frontier.json)
 
 RUN-0024 从 CP-0025 归档游标 28,160 接续，目标检查点为 CP-0026。已登记五批共 640 篇，下一项 Asaad1998。六小时时限已届满，CP-0026 按 invalid / paused_budget 归档。[归档](validation/cp26-partial-validation.json) · [续研队列](reports/RUN-0024-next-frontier.json)
 
