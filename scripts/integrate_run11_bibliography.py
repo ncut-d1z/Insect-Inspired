@@ -221,6 +221,8 @@ class Canonical(Batch):
                         reason="new_bibliographic_identity"
                     if target==wid:target=None;reason="possible_reference_to_another_version"
                     label=raw.get("key") if sid=="crossref" else raw.get("citedOrder")
+                    if isinstance(label,str) and not label.strip():
+                        label=None
                     literal=raw.get("unstructured") or raw.get("raw_reference_string") or json.dumps(raw,ensure_ascii=False,separators=(",",":"))
                     fs={"page":nonapplicable(rel,"书目接口未提供施引页码。")}
                     if label is None:fs["reference_label"]=nonapplicable(rel,"无来源标签，保留来源顺序。")
