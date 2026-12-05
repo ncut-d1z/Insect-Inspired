@@ -267,11 +267,14 @@ def register(start, end, state_path, frontier_path, queue, *, focal_name=None, v
         inputs.add(versions)
         version_report = read(versions)
         query_run = version_report["run_id"] if "versions" in reviews else RUN
+        evidence_only = set(version_report.get("evidence_only_receipts", ()))
         for name, checksum in version_report["input_receipts"].items():
             evidence = ROOT / name
             if digest(evidence) != checksum:
                 raise ValueError(f"Cited-version evidence changed {name}")
             inputs.add(evidence)
+            if name in evidence_only:
+                continue
             if evidence.parent == OUT and evidence.name.startswith(f"Q-RUN{int(query_run[4:])}-"):
                 lookups.add(evidence)
     for p in inputs | lookups:
