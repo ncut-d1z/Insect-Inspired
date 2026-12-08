@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import tempfile
 
-from storage import read_logical
+from storage import partition_payload, read_logical, unpack
 from checkpoint_cp8 import latest_tasks, TERMINAL
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -116,13 +116,10 @@ def logical_lines(repo, name, manifest, bindings=None):
         path = repo / relative
         require(path.resolve().is_relative_to(repo) and not path.is_symlink(),
                 'Escaping/symlink logical input: ' + relative)
-        raw = path.read_bytes()
-        if 'sha256' in part:
-            require(len(raw) == part['bytes'] and sha(raw) == part['sha256']
-                    and sum(bool(line.strip()) for line in raw.splitlines()) == part['records'],
-                    'Physical partition mismatch: ' + relative)
+        stored = path.read_bytes()
+        raw = unpack(stored, part)
         if bindings is not None:
-            bindings[relative] = info(raw)
+            bindings[relative] = info(stored)
         yield from raw.splitlines(keepends=True)
 
 
@@ -265,8 +262,9 @@ def stage_dataset(stage, name, lines, old_manifest, new_manifest):
         raw = bytes(buffer); h = sha(raw)
         relative = name + '.jsonl' if not chunks else 'partitions/' + name + '/' + h + '.jsonl'
         target = stage / 'files/temp' / relative; target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(raw)
-        chunks.append({'path': relative, 'sha256': h, 'bytes': len(raw), 'records': count})
+        payload, descriptor = partition_payload(name, relative, raw, count, h)
+        target.write_bytes(payload)
+        chunks.append(descriptor)
         buffer, count = bytearray(), 0
 
     for raw in lines:
@@ -277,7 +275,7 @@ def stage_dataset(stage, name, lines, old_manifest, new_manifest):
     flush()
     require(chunks, 'Refusing to create an empty logical dataset')
     value = {'logical_records': total, 'logical_sha256': digest.hexdigest(), 'parts': chunks}
-    if len(chunks) > 1 or name + '.jsonl' in old_manifest['datasets']:
+    if len(chunks) > 1 or name + '.jsonl' in old_manifest['datasets'] or any(p.get('storage') for p in chunks):
         new_manifest['datasets'][name + '.jsonl'] = value
     return {'bytes': sum(c['bytes'] for c in chunks), 'sha256': digest.hexdigest(), 'records': total}
 

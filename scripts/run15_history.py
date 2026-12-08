@@ -8,6 +8,7 @@ from checkpoint_cp10 import TERMINAL
 from escalate_unknown_run7 import encoded, next_event, objects_with_paths, parts_for
 from history_run11 import CANONICAL, compare, git, part_sequence, require, sha, tree
 from search_run11_bibliography import ROOT
+from storage import unpack
 
 
 def verify_maintenance(get, before, commit, name, report, seen):
@@ -38,7 +39,7 @@ def verify_maintenance(get, before, commit, name, report, seen):
     all_due=set(added);found=set();standalone={}
     from run15_deadlines import STANDALONE_FIELDS
     for part in parts_for("tasks",old):
-        for line in get(before,"temp/"+part["path"]).splitlines(keepends=True):
+        for line in unpack(get(before,"temp/"+part["path"]),part).splitlines(keepends=True):
             if b'"unknown_since_utc"' not in line:continue
             t=json.loads(line);tid=t["task_id"]
             if tid not in added:continue
@@ -77,7 +78,8 @@ def verify_maintenance(get, before, commit, name, report, seen):
         # chunks were retained by the second pass and have never been indexed.
         require(report["startup_inventory"]=="temp/reports/RUN-0015-review-clock-inventory.json"
                 and len(inactive)==22,"Unexpected unindexed maintenance files")
-        baseline_tail=get(before,"temp/"+parts_for("tasks",old)[-1]["path"])
+        tail=parts_for("tasks",old)[-1]
+        baseline_tail=unpack(get(before,"temp/"+tail["path"]),tail)
         tail_hashes={sha(line) for line in baseline_tail.splitlines(keepends=True)}
         active_paths={"temp/"+p["path"] for d in new["datasets"].values() for p in d["parts"]}
         baseline_paths={"temp/"+p["path"] for d in old["datasets"].values() for p in d["parts"]}

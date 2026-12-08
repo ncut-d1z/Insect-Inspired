@@ -7,6 +7,7 @@ from pathlib import Path
 from escalate_unknown_run7 import IDS, git, parts_for, require, sha
 from history_run10 import blobs
 from search_run11_bibliography import ROOT, STATE, read
+from storage import unpack
 
 CANONICAL = [":(top,glob)temp/*.jsonl", "temp/partitions"]
 
@@ -27,7 +28,7 @@ def part_sequence(get, revision, names, descriptors, seen):
         path = "temp/" + part["path"]
         oid = names[path]
         if oid not in seen:
-            raw = get(revision, path)
+            raw = unpack(get(revision, path), part)
             count = raw.count(b"\n")
             require(not raw or raw.endswith(b"\n"), "Missing final newline in " + path)
             seen[oid] = (sha(raw), len(raw), count)
@@ -35,7 +36,7 @@ def part_sequence(get, revision, names, descriptors, seen):
         if "sha256" in part:
             require((checksum,length,count)==(part["sha256"],part["bytes"],part["records"]), "Physical Git part differs " + path)
         if count:
-            yield oid, path, count
+            yield checksum, path, count, part
 
 
 def compare(get, before, commit, left, right):
@@ -59,9 +60,9 @@ def compare(get, before, commit, left, right):
             a = b = None
             continue
         if lb is None:
-            lb = get(commit,b[1]).splitlines(keepends=True)
+            lb = unpack(get(commit,b[1]),b[3]).splitlines(keepends=True)
         if a and la is None:
-            la = get(before,a[1]).splitlines(keepends=True)
+            la = unpack(get(before,a[1]),a[3]).splitlines(keepends=True)
         n = min(a[2]-i, b[2]-j) if a else b[2]-j
         for k in range(n):
             yield 0, la[i+k] if a else None, lb[j+k]
@@ -136,7 +137,7 @@ def audit(end="HEAD",state_file=STATE):
                     for rev,parts in ((before,l),(commit,r)):
                         missing=dict(expected)
                         for part in parts:
-                            for line in get(rev,"temp/"+part["path"]).splitlines(keepends=True):
+                            for line in unpack(get(rev,"temp/"+part["path"]),part).splitlines(keepends=True):
                                 digest=sha(line)
                                 if digest in missing:
                                     require(json.loads(line)[IDS[dataset]]==missing.pop(digest),"No-op receipt identity mismatch "+dataset)

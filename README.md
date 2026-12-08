@@ -551,6 +551,9 @@ duplicate_pending_merge 仅指身份未定的 Work 合并疑义，不是已经�
 
 **大型 JSONL 的存储规则。** 上表路径为逻辑数据集名称。单个 JSONL 超过 4 MiB 时，按完整行顺序无损分片：第一片保留原路径，其他片保存于 `temp/partitions/<数据集名>/<SHA-256>.jsonl`；`temp/partitions/manifest.json` 固定记录有序片路径、逐片记录数、字节数及 SHA-256，以及逻辑全集记录数和拼接哈希。每片仍逐行服从同一实体 Schema，ID 不得跨片重复；读取、去重、队列恢复、导出和验收必须按 manifest 读取逻辑全集，禁止只读取第一片。分片仅处理仓库存储与传输，不改变研究范围、队列、实体身份、原始证据或统计分母；全部分片纳入 Checkpoint 哈希和 Git。该规则适配 [GitHub 单文件限制](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)。
 
+**工单的明文存储。** `tasks.jsonl` 可混合读取传统 JSONL 分片与 `task-defaults-v1` 分片。稀疏分片的首行为版本、13 个默认值及有序字段布局，工单行只省略与规则完全相同的显式值。省略规则只作用于该行布局中存在的字段，原本缺失的字段继续缺失。`storage.iter_logical`、`storage.matching_logical` 和规范事务读取层会恢复原工单字节。清单的 `sha256`、`bytes`、`records` 仍指恢复后的原始 JSONL，`storage` 单列磁盘上的明文分片 SHA-256、字节数和格式。分片文件名继续绑定原始 JSONL 的 SHA-256。
+
+
 Seed mapping 与去重 Upload 记录通过 record_type（seed_mapping、duplicate_upload）区分，去重记录的 seed_id 为 null；保留非去重 Upload 的完整记录仅位于 uploads.jsonl。两份文件中的 upload_id 映射构成 Upload 视图，禁止重复存放同一去重审计实体。seed-manifest 中 Seed mapping 只引用对应保留 Upload，不重复维护其原文件属性；去重记录指向已存在 Upload、Work、Version，无独立 Work。上传出现项的最低审计字段如下（含内部字段见 §4.2）：
 
     upload_id | filename | sha256 | pages | work_id | version_id |

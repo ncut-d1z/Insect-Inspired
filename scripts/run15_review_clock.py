@@ -11,6 +11,7 @@ from history_run10 import blobs
 import run15_deadlines as maintenance
 from run15_frontier import RUN, CP
 from search_run11_bibliography import ROOT,TEMP,read,stamp
+from storage import unpack
 
 INVENTORY="temp/reports/RUN-0015-review-clock-inventory.json"
 REPORT="temp/reports/RUN-0015-review-clock-applied.json"
@@ -23,8 +24,7 @@ def inventory(rev,when,cache=None):
     with blobs(ROOT) as get:
         manifest=json.loads(get(rev,maintenance.MANIFEST))
         for p in parts_for("tasks",manifest):
-            raw=get(rev,"temp/"+p["path"])
-            if sha256(raw).hexdigest()!=p["sha256"]:raise ValueError("Historical task part differs")
+            raw=unpack(get(rev,"temp/"+p["path"]),p)
             for line in raw.splitlines():
                 if b'"unknown_since_utc"' not in line or b'"unknown_since_utc":null' in line:continue
                 t=json.loads(line)

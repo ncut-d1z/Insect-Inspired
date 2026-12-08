@@ -12,6 +12,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from audit_run import Audit
 from checkpoint_cp10 import require
 from escalate_unknown_run7 import git, parts_for
+from storage import unpack
 from history_run10 import blobs
 from partitioned_research_json import encode, put, sha
 from search_run11_bibliography import ROOT, stamp
@@ -59,12 +60,14 @@ def prevalidate(repo, revision, output):
             for part in parts_for(filename.removesuffix(".jsonl"),manifest):
                 path = "temp/"+part["path"]
                 h = part.get("sha256")
+                raw = unpack(get(commit,path),part) if part.get("storage") else None
                 if h and key(kind,h) in ledger["parts"]:
                     entry = ledger["parts"][key(kind,h)]
                     require(entry["bytes"]==part["bytes"] and entry["records"]==part["records"], "Cached part count differs")
                     reused += entry["records"]
                     continue
-                raw = get(commit,path)
+                if raw is None:
+                    raw = get(commit,path)
                 actual = hashlib.sha256(raw).hexdigest()
                 require(h is None or actual==h and len(raw)==part["bytes"], "Git input differs "+path)
                 k = key(kind,actual)

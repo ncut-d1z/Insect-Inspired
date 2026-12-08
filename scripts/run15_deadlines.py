@@ -11,6 +11,7 @@ import subprocess
 from checkpoint_cp10 import TERMINAL
 from escalate_unknown_run7 import CAP, encoded, next_event, objects_with_paths, replace_status_tokens
 from search_run11_bibliography import ROOT, TEMP, read, stamp
+from storage import partition_payload, read_part, unpack
 from run15_frontier import RUN, CP, STATE
 
 MANIFEST = "temp/partitions/manifest.json"
@@ -32,10 +33,7 @@ def hash_bytes(raw):
 
 
 def checked_part(part):
-    raw = (TEMP / part["path"]).read_bytes()
-    if hash_bytes(raw) != part["sha256"] or len(raw) != part["bytes"]:
-        raise ValueError("Input partition differs " + part["path"])
-    return raw
+    return read_part(TEMP, part)
 
 
 def put(stage, rel, data):
@@ -63,9 +61,7 @@ def input_targets(cache):
             base = state["start_commit_sha"]
             manifest = json.loads(get(base, MANIFEST))
             for part in parts_for("tasks", manifest):
-                data = get(base,"temp/"+part["path"])
-                if hash_bytes(data) != part["sha256"]:
-                    raise ValueError("Sealed task part differs")
+                data = unpack(get(base,"temp/"+part["path"]),part)
                 for line in data.splitlines():
                     t = json.loads(line)
                     if t.get("unknown_since_utc"):
@@ -93,11 +89,14 @@ class Dataset:
             return
         h = hash_bytes(raw)
         rel = self.name if not self.parts else "partitions/"+self.name[:-6]+"/"+h+".jsonl"
-        if not old or old["path"] != rel or old["sha256"] != h:
+        if old and old["path"] == rel and old["sha256"] == h:
+            descriptor = old
+        else:
+            payload, descriptor = partition_payload(self.name, rel, raw, records, h)
             path = TEMP / rel
-            if not path.is_file() or hash_bytes(path.read_bytes()) != h:
-                put(self.stage, "temp/"+rel, raw)
-        self.parts.append(dict(path=rel, bytes=len(raw), records=records, sha256=h))
+            if not path.is_file() or path.read_bytes() != payload:
+                put(self.stage, "temp/"+rel, payload)
+        self.parts.append(descriptor)
         self.hash.update(raw)
         self.count += records
 

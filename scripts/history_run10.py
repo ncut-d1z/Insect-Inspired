@@ -9,6 +9,7 @@ import subprocess
 from escalate_unknown_run7 import IDS, git, info, parts_for, replace_status_tokens, require, sha
 from history_run9 import ledger
 from search_run10_references import ROOT, TEMP, read
+from storage import unpack
 
 
 @contextmanager
@@ -60,8 +61,7 @@ def verify(base):
                 if old["datasets"].get(n)!=new["datasets"].get(n):require(n[:-6] in names,"Undeclared changed dataset "+n)
             def lines(rev,m,n):
                 for p in parts_for(n,m):
-                    raw=get(rev,"temp/"+p["path"])
-                    if "sha256" in p:require(info(raw)=={k:p[k] for k in ("bytes","sha256")},"Changed Git partition")
+                    raw=unpack(get(rev,"temp/"+p["path"]),p)
                     yield from raw.splitlines(keepends=True)
             tally=Counter()
             for name in sorted(names):

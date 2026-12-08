@@ -19,6 +19,7 @@ import subprocess
 import sys
 
 import audit_run as original
+from storage import unpack
 
 CHECKPOINT = 'CP-0010'
 PARENT = 'CP-0009'
@@ -411,13 +412,10 @@ def verify_legacy_artifacts(repo, watch=None):
         require_review(path.is_file() and not path.is_symlink(), 'Task prefix part missing: ' + str(path))
         if watch:
             watch(path)
-        with path.open('rb') as source:
-            while remaining:
-                block = source.read(min(1024 * 1024, remaining))
-                if not block:
-                    break
-                task_digest.update(block)
-                remaining -= len(block)
+        raw = unpack(path.read_bytes(), part)
+        block = raw[:remaining]
+        task_digest.update(block)
+        remaining -= len(block)
     require_review(remaining == 0 and task_digest.hexdigest() == task_base['logical_sha256'],
                    'CP9 task events lost their exact original byte prefix')
     return {'status': 'passed', 'source_commit': BASE_COMMIT, 'checked_files': count,

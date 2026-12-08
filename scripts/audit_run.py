@@ -27,7 +27,7 @@ import time
 from urllib.parse import unquote
 
 from jsonschema import Draft202012Validator, FormatChecker
-from storage import read_logical
+from storage import iter_part_lines, read_logical
 from partitioned_research_json import ENTITY_KEYS, GRAPH_KEYS, checked_view, load_view, view_files
 from partitioned_checkpoint import checkpoint_files, load_checkpoint
 
@@ -1054,12 +1054,11 @@ class Audit:
                         self.note('partition_missing', str(path), name)
                         continue
                     ph, count, size = hashlib.sha256(), 0, 0
-                    with path.open('rb') as f:
-                        for line in f:
-                            h.update(line)
-                            ph.update(line)
-                            size += len(line)
-                            count += bool(line.strip())
+                    for line in iter_part_lines(self.temp, part):
+                        h.update(line)
+                        ph.update(line)
+                        size += len(line)
+                        count += bool(line.strip())
                     self.require(ph.hexdigest() == part.get('sha256'), 'partition_sha256', str(path), name)
                     self.require(count == part.get('records') and size == part.get('bytes'), 'partition_counts', str(path), name)
                     total += count

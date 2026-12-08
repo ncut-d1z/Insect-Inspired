@@ -9,6 +9,7 @@ from time import monotonic
 
 from advance_review_deadlines import transaction_directory
 from escalate_unknown_run7 import CAP, IDS, encoded, git, info, parts_for, publish, require, require_clean_inputs, sha
+from storage import partition_payload, unpack
 import gates
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -27,6 +28,7 @@ def stamp_file(stage, name, obj):
 
 def stage_rows(stage, name, changes, additions, old_manifest, new_manifest, guards):
     previous=parts_for(name,old_manifest)
+    previous_paths={p["path"]: p for p in previous}
     sequence=[]
     combined=hashlib.sha256()
     count=0
@@ -43,17 +45,20 @@ def stage_rows(stage, name, changes, additions, old_manifest, new_manifest, guar
         digest=sha(data); n=sum(bool(l) for l in data.splitlines())
         dest=name+".jsonl" if not sequence else "partitions/"+name+"/"+digest+".jsonl"
         path=stage/"files/temp"/dest; path.parent.mkdir(parents=True,exist_ok=True)
-        guarded=guards.get("temp/"+dest)
-        already_verified=guarded is not None and guarded["bytes"]==len(data) and guarded["sha256"]==digest
-        if not already_verified and (not (BASE/dest).is_file() or sha((BASE/dest).read_bytes())!=digest):
-            path.write_bytes(data)
-        sequence.append(dict(path=dest,records=n,sha256=digest,bytes=len(data)))
+        prior=previous_paths.get(dest, {})
+        if prior.get("sha256")==digest:
+            descriptor=prior
+        else:
+            payload,descriptor=partition_payload(name,dest,data,n,digest)
+            if not (BASE/dest).is_file() or (BASE/dest).read_bytes()!=payload:
+                path.write_bytes(payload)
+        sequence.append(descriptor)
         combined.update(data);count+=n
     for i,p in enumerate(previous):
         relative="temp/"+p["path"]
-        raw=(ROOT/relative).read_bytes()
-        guards[relative]=info(raw)
-        if p.get("sha256"):require(guards[relative]=={"bytes":p["bytes"],"sha256":p["sha256"]},"Corrupt prior partition")
+        stored=(ROOT/relative).read_bytes()
+        guards[relative]=info(stored)
+        raw=unpack(stored,p)
         buf=bytearray()
         def consume(line):
             nonlocal buf
@@ -91,7 +96,7 @@ def stage_rows(stage, name, changes, additions, old_manifest, new_manifest, guar
                 consume(encoded(r))
         output(bytes(buf))
     require(seen==set(changes),"Missing prior rows in "+name)
-    if len(sequence)>1 or name+".jsonl" in old_manifest["datasets"]:
+    if len(sequence)>1 or name+".jsonl" in old_manifest["datasets"] or any(p.get("storage") for p in sequence):
         new_manifest["datasets"][name+".jsonl"]=dict(logical_records=count,logical_sha256=combined.hexdigest(),parts=sequence)
     return dict(logical_records=count,logical_sha256=combined.hexdigest(),replacements=seen_changes,appended_ids=list(added_ids))
 
