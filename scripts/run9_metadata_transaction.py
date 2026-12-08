@@ -9,7 +9,7 @@ from time import monotonic
 
 from advance_review_deadlines import transaction_directory
 from escalate_unknown_run7 import CAP, IDS, encoded, git, info, parts_for, publish, require, require_clean_inputs, sha
-from storage import partition_payload, unpack
+from storage import frozen_export_paths, partition_payload, unpack
 import gates
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -188,7 +188,7 @@ def apply_batch(changes,adds,report,report_path,extra_outputs=None,*,allow_paral
         before={p["path"] for d in old["datasets"].values() for p in d["parts"]}
         after={p["path"] for d in new["datasets"].values() for p in d["parts"]}
         relative=[p.relative_to(stage/"files").as_posix() for p in (stage/"files").rglob("*") if p.is_file()]
-        deleted = {"temp/"+n for n in before-after if n.startswith("partitions/")}
+        deleted = {"temp/"+n for n in before-after-frozen_export_paths(BASE) if n.startswith("partitions/")}
         if stage_publisher:
             print("Schema-validated and built", len(relative), "files", "outside_lock_seconds", round(monotonic()-preparation_started,2), flush=True)
             stage_publisher(stage, deleted, head, guards, clean_paths, relative)

@@ -11,6 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from partitioned_research_json import metadata, reconstruction_info, view_files
+from task_defaults import TRANSPORT_PREFIXES, digest as bytes_digest, restore_archived
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / 'temp/export-rebuild/catalog.json'
@@ -30,10 +31,18 @@ def restore_inputs(staging, objects, inputs):
     for name, digest in inputs.items():
         descriptor = objects[digest]
         source = ROOT / descriptor['path']
-        require(source.stat().st_size == descriptor['bytes'] and sha256(source) == digest,
-                f'Frozen input differs: {source.relative_to(ROOT)}')
         destination = staging / name
         destination.parent.mkdir(parents=True, exist_ok=True)
+        with source.open('rb') as handle:
+            sparse = handle.read(64).startswith(TRANSPORT_PREFIXES)
+        if sparse:
+            raw = restore_archived(source.read_bytes())
+            require(len(raw) == descriptor['bytes'] and bytes_digest(raw) == digest,
+                    f'Frozen input differs: {source.relative_to(ROOT)}')
+            destination.write_bytes(raw)
+            continue
+        require(source.stat().st_size == descriptor['bytes'] and sha256(source) == digest,
+                f'Frozen input differs: {source.relative_to(ROOT)}')
         try:
             os.link(source, destination)
         except OSError:

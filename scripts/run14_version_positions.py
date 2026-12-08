@@ -7,6 +7,7 @@ import re
 
 from escalate_unknown_run7 import parts_for
 from history_run10 import blobs
+from storage import unpack
 from run12_version_screen import EXACT, FAMILY, OLD
 from run14_recursive import CP, RUN, STATE
 from search_run11_bibliography import OUT, ROOT, SCOPE, TEMP, digest, read, stamp, write
@@ -24,9 +25,7 @@ def select(dataset, include):
             path = ROOT / name
             raw = path.read_bytes() if path.is_file() and part.get("sha256") else None
             if raw is None or hashlib.sha256(raw).hexdigest() != part["sha256"]:
-                raw = get(revision, name)
-            if part.get("sha256") and hashlib.sha256(raw).hexdigest() != part["sha256"]:
-                raise ValueError("Changed CP15 partition " + name)
+                raw = unpack(get(revision, name), part)
             for line in raw.splitlines():
                 if include(line):
                     yield json.loads(line)

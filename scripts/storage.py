@@ -1,7 +1,7 @@
 """Snapshot JSONL partition transport. Records and IDs do not change."""
 from pathlib import Path
 import json,hashlib,re
-from task_defaults import PREFIX, pack, unpack
+from task_defaults import ENCODING, TRANSPORT_PREFIXES, WORK_ENCODING, pack, unpack
 
 REPO = Path(__file__).resolve().parents[1]
 TEMP = REPO / 'temp'
@@ -20,6 +20,16 @@ def logical_paths(name, base=TEMP):
     return [Path(base) / part['path'] for part in logical_parts(name, base)]
 
 
+def frozen_export_paths(base=TEMP):
+    """Keep content-addressed paths that are still used by a frozen export."""
+    catalog = Path(base) / 'export-rebuild/catalog.json'
+    if not catalog.is_file():
+        return set()
+    objects = json.loads(catalog.read_bytes())['objects']
+    return {entry['path'].removeprefix('temp/') for entry in objects.values()
+            if entry['path'].startswith('temp/partitions/')}
+
+
 def read_part(base, part):
     return unpack((Path(base) / part['path']).read_bytes(), part)
 
@@ -27,7 +37,8 @@ def read_part(base, part):
 def partition_payload(name, path, raw, count, checksum=None):
     info = dict(path=path, bytes=len(raw), records=count,
                 sha256=checksum or hashlib.sha256(raw).hexdigest())
-    return pack(raw, info) if name in ('tasks', 'tasks.jsonl') else (raw, info)
+    encoding = {'tasks': ENCODING, 'works': WORK_ENCODING}.get(name.removesuffix('.jsonl'))
+    return pack(raw, info, encoding) if encoding is not None else (raw, info)
 
 
 def iter_part_lines(base, part, *, candidate=None):
@@ -37,7 +48,7 @@ def iter_part_lines(base, part, *, candidate=None):
     else:
         with path.open('rb') as source:
             first = source.readline()
-            if first.startswith(PREFIX):
+            if first.startswith(TRANSPORT_PREFIXES):
                 raise ValueError('Task transport has no manifest binding: ' + part['path'])
             if first:
                 yield first
@@ -93,7 +104,7 @@ def matching_logical(name, matching, base=TEMP):
         return
     select = row_predicate(name, matching)
     # Omitted values never intersect the indexed key prefix.
-    candidate = prefix_candidate(name, matching) if name == 'tasks.jsonl' else None
+    candidate = prefix_candidate(name, matching) if name in ('tasks.jsonl', 'works.jsonl') else None
     for part in logical_parts(name, base):
         for raw in iter_part_lines(base, part, candidate=candidate):
             if raw.isspace():
@@ -122,7 +133,7 @@ def replace_logical(name,rows,base=TEMP):
   payload,part=partition_payload(name,str(q.relative_to(base)),b,len(b.splitlines()),h)
   q.parent.mkdir(exist_ok=True,parents=True);q.write_bytes(payload);parts.append(part)
  m['datasets'][name]=dict(logical_records=len(rows),logical_sha256=hashlib.sha256(raw).hexdigest(),parts=parts);mp.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
- live={v['path'] for d in m['datasets'].values() for v in d['parts']}
+ live={v['path'] for d in m['datasets'].values() for v in d['parts']} | frozen_export_paths(base)
  for oldpart in old['parts']:
   if oldpart['path'] not in live:(base/oldpart['path']).unlink()
 

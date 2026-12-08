@@ -22,6 +22,7 @@ import json
 from pathlib import Path, PurePosixPath
 import subprocess
 import sys
+from storage import unpack
 
 import audit_run as original
 
@@ -323,6 +324,7 @@ def logical_lines_at(repo, name, manifest, commit=None, watch=None):
             if watch:
                 watch(path)
             raw = path.read_bytes()
+        raw = unpack(raw, part)
         lines = raw.splitlines(keepends=True)
         maintenance_require(all(line.strip() and line.endswith(b'\n') for line in lines),
                             'Unexpected empty/unterminated logical line: ' + relative)

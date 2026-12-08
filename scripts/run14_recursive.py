@@ -9,6 +9,7 @@ from pathlib import Path
 
 from escalate_unknown_run7 import parts_for
 from history_run10 import blobs
+from storage import unpack
 from run10_reference_records import doi, token
 from run11_source_limits import private_directory
 from run12_canonical import hydrate, label, plan, rows
@@ -30,9 +31,7 @@ def frozen_rows(name):
     with blobs(ROOT) as get:
         manifest = json.loads(get(revision, "temp/partitions/manifest.json"))
         for part in parts_for(name.removesuffix(".jsonl"), manifest):
-            raw = get(revision, "temp/" + part["path"])
-            if part.get("sha256") and hashlib.sha256(raw).hexdigest() != part["sha256"]:
-                raise ValueError("CP15 partition differs from its sealed hash")
+            raw = unpack(get(revision, "temp/" + part["path"]), part)
             for line in raw.splitlines():
                 if line.strip():
                     yield json.loads(line)

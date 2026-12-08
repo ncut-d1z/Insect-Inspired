@@ -12,6 +12,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from escalate_unknown_run7 import parts_for
 from export_run import entity_view
 from history_run10 import blobs
+from storage import unpack
 from partitioned_research_json import ENTITY_KEYS, bound_path, encode, load_view, metadata, put, sha, view_files, write_view
 
 ENTRY = Path("temp/exports/research_entities.json")
@@ -32,7 +33,7 @@ def source_rows(get, commit, manifest, name):
     logical = hashlib.sha256()
     total = 0
     for part in parts_for(name, manifest):
-        payload = get(commit, "temp/" + part["path"])
+        payload = unpack(get(commit, "temp/" + part["path"]), part)
         lines = payload.splitlines()
         if "sha256" in part:
             require((len(payload), sha(payload), len(lines)) == (part["bytes"], part["sha256"], part["records"]), "Invalid source part " + part["path"])

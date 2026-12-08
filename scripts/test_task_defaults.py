@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from storage import iter_logical, matching_logical, partition_payload
 from task_defaults import digest, unpack
@@ -42,10 +43,45 @@ class TaskDefaultsTest(unittest.TestCase):
             self.assertEqual([r['task_id'] for r in selected], ['T2', 'T3', 'T4'])
 
     def test_does_not_accept_wrong_physical_binding(self):
-        with self.assertRaisesRegex(ValueError, 'Stored task partition differs'):
+        with self.assertRaisesRegex(ValueError, 'Stored partition differs'):
             unpack(self.data.replace(b'T1', b'T5', 1), self.part)
         with self.assertRaisesRegex(ValueError, 'no manifest binding'):
             unpack(self.data, {'path': 'tasks.jsonl'})
+
+
+class WorkDefaultsTest(unittest.TestCase):
+    def test_explicit_blank_and_missing_work_values_are_distinct(self):
+        full = b'{"work_id":"W1","pages":null,"field_states":{},"merge_history":[],"notes":""}'
+        missing = b'{"work_id":"W2"}'
+        present = b'{"pages":"1-4","work_id":"W3","merge_history":[{"id":"M"}],"notes":"a"}'
+        raw = b'\n'.join([full] * 40 + [missing, present]) + b'\n'
+        stored, part = partition_payload('works', 'works.jsonl', raw, 42)
+        self.assertEqual(part['storage']['encoding'], 'work-defaults-v1')
+        self.assertLess(len(stored), len(raw))
+        self.assertEqual(unpack(stored, part), raw)
+        restored = [json.loads(row) for row in unpack(stored, part).splitlines()]
+        self.assertNotIn('pages', restored[-2])
+        self.assertIsNone(restored[0]['pages'])
+        self.assertEqual(restored[0]['notes'], '')
+        self.assertEqual(restored[-1]['pages'], '1-4')
+
+        from rebuild_research_exports import restore_inputs
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'shard.jsonl'
+            source.write_bytes(stored)
+            sha = digest(raw)
+            catalog = {sha: {'path': 'shard.jsonl', 'bytes': len(raw)}}
+            with patch('rebuild_research_exports.ROOT', root):
+                restore_inputs(root / 'input', catalog, {'temp/works.jsonl': sha})
+            self.assertEqual((root / 'input/temp/works.jsonl').read_bytes(), raw)
+
+    def test_keeps_legacy_encoding_when_sparse_would_grow(self):
+        raw = b'{"work_id":"W1","pages":null}\n'
+        stored, part = partition_payload('works', 'works.jsonl', raw, 1)
+        self.assertEqual(stored, raw)
+        self.assertNotIn('storage', part)
 
 
 if __name__ == '__main__':

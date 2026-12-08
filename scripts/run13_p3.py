@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 from history_run10 import blobs
+from storage import unpack
 from escalate_unknown_run7 import parts_for
 from time import monotonic, sleep
 from run10_reference_records import doi, norm, token
@@ -87,9 +88,7 @@ def frozen_rows(name):
     with blobs(ROOT) as get:
         manifest = json.loads(get(revision, "temp/partitions/manifest.json"))
         for part in parts_for(name.removesuffix(".jsonl"), manifest):
-            raw = get(revision, "temp/" + part["path"])
-            if part.get("sha256") and hashlib.sha256(raw).hexdigest() != part["sha256"]:
-                raise ValueError("Git partition hash differs from CP14")
+            raw = unpack(get(revision, "temp/" + part["path"]), part)
             for line in raw.splitlines():
                 if line.strip():
                     yield json.loads(line)

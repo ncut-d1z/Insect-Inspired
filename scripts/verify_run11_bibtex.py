@@ -13,6 +13,7 @@ import re
 import subprocess
 
 from history_run10 import blobs
+from storage import unpack
 from escalate_unknown_run7 import git, parts_for
 from partitioned_research_json import encode, put, sha
 from export_run import tex
@@ -102,7 +103,7 @@ def run(parser, repo, revision, source, out, checkpoint, entries_per_part=1600, 
     with blobs(repo) as get:
         manifest = json.loads(get(commit, "temp/partitions/manifest.json"))
         for part in parts_for("works", manifest):
-            for line in get(commit, "temp/" + part["path"]).splitlines():
+            for line in unpack(get(commit, "temp/" + part["path"]), part).splitlines():
                 work = json.loads(line)
                 key = work["work_key"]
                 if key in titles:

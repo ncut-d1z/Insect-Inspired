@@ -11,7 +11,7 @@ import subprocess
 from checkpoint_cp10 import TERMINAL
 from escalate_unknown_run7 import CAP, encoded, next_event, objects_with_paths, replace_status_tokens
 from search_run11_bibliography import ROOT, TEMP, read, stamp
-from storage import partition_payload, read_part, unpack
+from storage import frozen_export_paths, partition_payload, read_part, unpack
 from run15_frontier import RUN, CP, STATE
 
 MANIFEST = "temp/partitions/manifest.json"
@@ -210,7 +210,7 @@ def stage_maintenance(stage, cache, *, evidence=None, inventory_path=INVENTORY, 
     records["tasks.jsonl"]=ds.entry()
     old_parts={p["path"] for row in json.loads(current_manifest)["datasets"].values() for p in row["parts"]}
     new_parts={p["path"] for row in records.values() for p in row["parts"]}
-    removed=sorted("temp/"+p for p in old_parts-new_parts if p.startswith("partitions/"))
+    removed=sorted("temp/"+p for p in old_parts-new_parts-frozen_export_paths(TEMP) if p.startswith("partitions/"))
     put_json(stage,MANIFEST,manifest)
     report=dict(run_id=RUN,scope_id="SCOPE-0001",target_checkpoint=CP,maintenance_only=True,
        launch_evaluated_at_utc=startup["evaluated_at_utc"],applied_event_timestamp_utc=evaluated,
