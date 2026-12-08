@@ -1,7 +1,7 @@
 """Snapshot JSONL partition transport. Records and IDs do not change."""
 from pathlib import Path
 import json,hashlib,re
-from task_defaults import ENCODING, TRANSPORT_PREFIXES, WORK_ENCODING, pack, unpack
+from task_defaults import AUTHOR_ENCODING, ENCODING, TRANSPORT_PREFIXES, WORK_ENCODING, pack, unpack
 
 REPO = Path(__file__).resolve().parents[1]
 TEMP = REPO / 'temp'
@@ -37,7 +37,7 @@ def read_part(base, part):
 def partition_payload(name, path, raw, count, checksum=None):
     info = dict(path=path, bytes=len(raw), records=count,
                 sha256=checksum or hashlib.sha256(raw).hexdigest())
-    encoding = {'tasks': ENCODING, 'works': WORK_ENCODING}.get(name.removesuffix('.jsonl'))
+    encoding = {'tasks': ENCODING, 'works': WORK_ENCODING, 'authors': AUTHOR_ENCODING}.get(name.removesuffix('.jsonl'))
     return pack(raw, info, encoding) if encoding is not None else (raw, info)
 
 

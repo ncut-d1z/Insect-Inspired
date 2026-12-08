@@ -6,6 +6,7 @@ import re
 
 ENCODING = 'task-defaults-v1'
 WORK_ENCODING = 'work-defaults-v1'
+AUTHOR_ENCODING = 'author-defaults-v1'
 DEFAULTS = {
     'assessment_id': None,
     'cursor': None,
@@ -55,9 +56,19 @@ WORK_DEFAULTS = {
     'year': None,
 }
 
+AUTHOR_DEFAULTS = {
+    'affiliation_history': [],
+    'external_ids': {},
+    'field_states': {},
+    'name_variants': [],
+    'orcid': None,
+    'sources': [],
+}
+
 FORMATS = {
     ENCODING: ('task_defaults_version', DEFAULTS),
     WORK_ENCODING: ('work_defaults_version', WORK_DEFAULTS),
+    AUTHOR_ENCODING: ('author_defaults_version', AUTHOR_DEFAULTS),
 }
 PREFIXES = {encoding: ('{"' + field + '":').encode()
             for encoding, (field, _) in FORMATS.items()}

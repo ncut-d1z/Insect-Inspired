@@ -84,5 +84,24 @@ class WorkDefaultsTest(unittest.TestCase):
         self.assertNotIn('storage', part)
 
 
+class AuthorDefaultsTest(unittest.TestCase):
+    def test_explicit_null_and_missing_author_values_are_distinct(self):
+        full = b'{"person_id":"P1","orcid":null,"field_states":{},"affiliation_history":[],"external_ids":{}}'
+        missing = b'{"person_id":"P2"}'
+        present = b'{"orcid":"0000-0000-0000-0001","person_id":"P3","affiliation_history":[{"id":"O1"}]}'
+        raw = b'\n'.join([full] * 40 + [missing, present]) + b'\n'
+        stored, part = partition_payload('authors', 'authors.jsonl', raw, 42)
+        self.assertEqual(part['storage']['encoding'], 'author-defaults-v1')
+        self.assertEqual(unpack(stored, part), raw)
+        restored = [json.loads(row) for row in unpack(stored, part).splitlines()]
+        self.assertIsNone(restored[0]['orcid'])
+        self.assertNotIn('orcid', restored[-2])
+        self.assertEqual(restored[0]['affiliation_history'], [])
+        self.assertNotIn('affiliation_history', restored[-2])
+        self.assertEqual(restored[0]['external_ids'], {})
+        self.assertNotIn('external_ids', restored[-2])
+        self.assertEqual(restored[-1]['affiliation_history'], [{'id': 'O1'}])
+
+
 if __name__ == '__main__':
     unittest.main()

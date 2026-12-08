@@ -555,6 +555,9 @@ duplicate_pending_merge 仅指身份未定的 Work 合并疑义，不是已经�
 
 **规范文献的明文存储。** `works.jsonl` 同样支持传统 JSONL 与 `work-defaults-v1`。稀疏规则只省略与显式 `null`、`[]`、`{}` 或空字符串完全相同的预设顶层值。只有写入后更小的分片使用该格式，其他分片保留传统 JSONL。缺失字段继续缺失，嵌套值和非默认值的原始字节保留。历史导出使用的冻结输入按还原字节核对原有 SHA-256。
 
+**作者的明文存储。** `authors.jsonl` 可混合读取传统 JSONL 与 `author-defaults-v1`。稀疏规则只省略与这六个顶层字段的显式默认值完全相同的字节。作者单位历史、姓名变体与来源列表可以省略显式空数组，外部标识和字段状态可以省略显式空对象，ORCID 可以省略显式 `null`。缺失字段不补值，非默认值和嵌套结构保留原始字节。只有写入后更小的分片使用该格式。
+
+
 
 
 Seed mapping 与去重 Upload 记录通过 record_type（seed_mapping、duplicate_upload）区分，去重记录的 seed_id 为 null；保留非去重 Upload 的完整记录仅位于 uploads.jsonl。两份文件中的 upload_id 映射构成 Upload 视图，禁止重复存放同一去重审计实体。seed-manifest 中 Seed mapping 只引用对应保留 Upload，不重复维护其原文件属性；去重记录指向已存在 Upload、Work、Version，无独立 Work。上传出现项的最低审计字段如下（含内部字段见 §4.2）：
