@@ -1,0 +1,64 @@
+{
+  "run_id": "RUN-0013",
+  "scope_id": "SCOPE-0001",
+  "target_checkpoint": "CP-0015",
+  "parent_checkpoint": "CP-0014",
+  "evaluated_at_utc": "2026-11-29T03:43:37.711245Z",
+  "open_unknowns": 615603,
+  "due": 65047,
+  "task_events": 1,
+  "field_transitions": 1,
+  "next_deadline_at_utc": "2026-11-29T03:44:54.505933Z",
+  "changed_records_by_dataset": {
+    "queries": 1
+  },
+  "maintenance_only": true,
+  "external_requests": 0,
+  "manual_reviews": 0,
+  "new_assessments": 0,
+  "new_works": 0,
+  "input_receipts": {
+    "temp/runs/RUN-0013.json": "66b8e78d6e3dc3d7e335691786e7c4b44aa7e1f248966b030299677fe2270a63"
+  },
+  "implementation_sha256": "bfdf3f4e43cbad1e30d11a6163761be2ce38a861d17d9434cf98b9088ebb659c",
+  "before_commit": "4f59018fe3e552587983b9f3d9269967885a2616",
+  "datasets": {
+    "queries": {
+      "logical_records": 4158,
+      "logical_sha256": "0566ef2f2049f910d02c07e788b8a6b490b9396766e7f30aabea258fb93ee313",
+      "replacements": [
+        {
+          "id": "Q-RUN09-P5-CONGENTO-003",
+          "before_sha256": "4ab11239ce8ec149f7c29701ae403ae59826aea95ad46b2fdce4edbdfeca10f0",
+          "after_sha256": "2637a17188cf55dcfc83ddd993334d8e26ffea516fb883800dbfed9a2ef4dd16"
+        }
+      ],
+      "appended_ids": []
+    },
+    "tasks": {
+      "logical_records": 1651768,
+      "logical_sha256": "fc98ee3ae2b092a521d27955afa3ad4ce43515deb939e6593123a2a37e718058",
+      "replacements": [],
+      "appended_ids": [
+        "T-RUN09-F-5073ce421eb0fbda62"
+      ]
+    }
+  },
+  "checkpoint_status": "pending_validation",
+  "field_change_parts": [
+    {
+      "path": "temp/reports/RUN-0013-deadlines-8ebf6d5b49ae4fa9b730cc6383477cf8/fields-0001.jsonl",
+      "bytes": 438,
+      "sha256": "654c567fe1255db15fa0c9dc51d6b605e83b3fc104adfff23df642b6e9b1c7fe",
+      "records": 1
+    }
+  ],
+  "task_event_parts": [
+    {
+      "path": "temp/reports/RUN-0013-deadlines-8ebf6d5b49ae4fa9b730cc6383477cf8/events-0001.jsonl",
+      "bytes": 332,
+      "sha256": "e5b0b959418531465f12eaa4d6f3737ddde875f42be3b98ca65162bc418ceacf",
+      "records": 1
+    }
+  ]
+}

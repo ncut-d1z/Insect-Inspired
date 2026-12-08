@@ -1,0 +1,121 @@
+{
+  "run_id": "RUN-0013",
+  "scope_id": "SCOPE-0001",
+  "checkpoint_id": "CP-0015",
+  "created_at_utc": "2026-11-29T02:13:28.654529Z",
+  "side_reviews": {
+    "run13_chapter_regression": {
+      "stage": "P3",
+      "reviewed_items": 1,
+      "screened_positions": 98,
+      "new_reference_identity_tasks": 1,
+      "updated_reference_admission_gates": 1,
+      "current_supported_position_delta": -1,
+      "current_supported_edge_delta": -1,
+      "current_supported_run13_discovery_delta": -1,
+      "new_work_record_delta": 0,
+      "newly_confirmed_chapter_dois": 0,
+      "version_ticket_decisions": 0,
+      "additional_external_requests": 0
+    }
+  },
+  "corrected_occurrence_ids": [
+    "R-R13-8c062db60c5a90e726a9"
+  ],
+  "corrected_edge_ids": [
+    "CE-R13-cd0a6aa677cb8a8bfb10"
+  ],
+  "task_event_ids": [
+    "T-R13-IDENT-STINKBUGS-11",
+    "T-references-W-R13-df35cd983ef666eb938a"
+  ],
+  "manual_review_ids": [
+    "MR-R13-CHAPTER-STINKBUGS-11"
+  ],
+  "added_counts": {
+    "tasks": 2,
+    "manual-reviews": 1
+  },
+  "input_receipts": {
+    "temp/query-results/Q-RUN13-B00641-DEP-03-A1.json": "d331a0e8a4d9e0cc76c3ff893d3b4d34e1067de88f65ee580da533883f696331",
+    "temp/query-results/Q-RUN13-ID-00513-01024-CR-3e75be35213ec43ea7f9-A1.json": "cf46045095538bfe603a5fc7df7970dad09195d06a9bca1f2f42efcf779c9942",
+    "temp/reports/RUN-0013-canonical/00001-00128.json": "bc62573f25eeb4dd809401e939ecf61f926510e1a071a595ecf7d6f20820a630",
+    "temp/reports/RUN-0013-canonical/00129-00256.json": "40cd73c419527d462b5f9fdef133036db87397e1b069974fea9ffe0ad9dbd650",
+    "temp/reports/RUN-0013-canonical/00257-00384.json": "9b0b9d226fe34523922a6a952cbf80cbe8790eb04bc2fcd5c787ef1617848254",
+    "temp/reports/RUN-0013-canonical/00385-00512.json": "1d0e0a63215be626b8a3da8f6472c3790c7788419456de48f66374fed7855bd6",
+    "temp/reports/RUN-0013-canonical/00513-00640.json": "634574758e0a53c708d1609c9132eee9061b523c4084db854a1a3c460c8f616e",
+    "temp/reports/RUN-0013-canonical/00641-00768.json": "e9895f4a36de9040a685f91536f58b705ab9342f7f18d4ab9a974fbe2482b3f1",
+    "temp/reports/RUN-0013-canonical/00769-00896.json": "9e1b8ee21c389c59050c501e14b3398e191cd8e461858b34c90269250b51b210",
+    "temp/reports/RUN-0013-canonical/00897-01024.json": "2b0ed4754d2cfc6f14e5665048b84372cb3dd2cc75440a356821e028ce021dce",
+    "temp/reports/RUN-0013-chapter-regression.json": "83179131127b88f7aece2981389ddcb43e007001307704606d7f19ee4f3a3abf"
+  },
+  "before_commit": "a03c823ef14e022156397431a8e5a198be9f0371",
+  "datasets": {
+    "citation-edges": {
+      "logical_records": 298621,
+      "logical_sha256": "0656c760320345d478ad291d377fee9cbf3680b7f3c3389c4c6b7056f73472fa",
+      "replacements": [
+        {
+          "id": "CE-R13-cd0a6aa677cb8a8bfb10",
+          "before_sha256": "dbe5300fb2148dfcbae889548fe8f0c2a6bf330d73a815c6a785c5eb19bcb25d",
+          "after_sha256": "fc4206158b6ea348d6e17aba1c00ceaef30a1649d2c353c8f7787f0da7d1f6c6"
+        }
+      ],
+      "appended_ids": []
+    },
+    "discovery-paths": {
+      "logical_records": 146200,
+      "logical_sha256": "2cbd6f65672f7a2298113a5ee2be063c1345f69aa0b1c929cff2007968e4971f",
+      "replacements": [
+        {
+          "id": "D-R13-1fc9a9eaaf73c7733b0c",
+          "before_sha256": "253d291c8e760aa10a328162709325e25bad280aa040729bc1a818670948a13b",
+          "after_sha256": "fae860d03ac5e88405c19df0172c66fd9f5e052bcabe21a50630c8965cfc23f4"
+        }
+      ],
+      "appended_ids": []
+    },
+    "manual-reviews": {
+      "logical_records": 615,
+      "logical_sha256": "416ebe01ae4e746d08fe714601802794fa7ad3b3dcc0cd3b0b2a10d1a4bcf8ef",
+      "replacements": [],
+      "appended_ids": [
+        "MR-R13-CHAPTER-STINKBUGS-11"
+      ]
+    },
+    "reference-occurrences": {
+      "logical_records": 474758,
+      "logical_sha256": "559d02dc5a22a1eeff25b0b011457247a00132acfbfd19a77d7b666d9bf1680b",
+      "replacements": [
+        {
+          "id": "R-R13-8c062db60c5a90e726a9",
+          "before_sha256": "f16b4ee863f09c4749c41de5e8a75117b861514e2561b8d7892b141fdfe66c13",
+          "after_sha256": "dbdaacc94060273a4943faf651ed4a1cca1947ca68e736b9e7298fa014dbee88"
+        }
+      ],
+      "appended_ids": []
+    },
+    "tasks": {
+      "logical_records": 1651767,
+      "logical_sha256": "3ae8641010970673d6f2c031883713dc8c69c857e01defa5d4a30a9c7e6312ab",
+      "replacements": [],
+      "appended_ids": [
+        "T-R13-IDENT-STINKBUGS-11",
+        "T-references-W-R13-df35cd983ef666eb938a"
+      ]
+    },
+    "works": {
+      "logical_records": 110702,
+      "logical_sha256": "f65bb9e2b53a90a9cb0f2f57b6eaec1fb6e32ccd0c9a9a7d2f93ce001cf3542f",
+      "replacements": [
+        {
+          "id": "W-R13-df35cd983ef666eb938a",
+          "before_sha256": "5dc7fb12c344cad9aa9133e5e493e5ea2f5a7a599dca97faf834972359558c0b",
+          "after_sha256": "0584a19be51949b9b240987995d78f3efa85c0d6442c2a60043a198544acb103"
+        }
+      ],
+      "appended_ids": []
+    }
+  },
+  "checkpoint_status": "pending_validation"
+}

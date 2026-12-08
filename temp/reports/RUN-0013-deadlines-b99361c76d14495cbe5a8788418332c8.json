@@ -1,0 +1,64 @@
+{
+  "run_id": "RUN-0013",
+  "scope_id": "SCOPE-0001",
+  "target_checkpoint": "CP-0015",
+  "parent_checkpoint": "CP-0014",
+  "evaluated_at_utc": "2026-11-29T04:14:48.496146Z",
+  "open_unknowns": 615603,
+  "due": 65054,
+  "task_events": 1,
+  "field_transitions": 1,
+  "next_deadline_at_utc": "2026-11-29T04:30:53.960967Z",
+  "changed_records_by_dataset": {
+    "projects": 1
+  },
+  "maintenance_only": true,
+  "external_requests": 0,
+  "manual_reviews": 0,
+  "new_assessments": 0,
+  "new_works": 0,
+  "input_receipts": {
+    "temp/runs/RUN-0013.json": "66b8e78d6e3dc3d7e335691786e7c4b44aa7e1f248966b030299677fe2270a63"
+  },
+  "implementation_sha256": "bfdf3f4e43cbad1e30d11a6163761be2ce38a861d17d9434cf98b9088ebb659c",
+  "before_commit": "27bb996891c39c5ef21a00706f0fd3d4e0410349",
+  "datasets": {
+    "projects": {
+      "logical_records": 8,
+      "logical_sha256": "3542eeea24baa2cc6daa4c498fff77662e808c3ed0dd2791ca80f5dcb990d67a",
+      "replacements": [
+        {
+          "id": "PRJ-CONGENTO-LISBOA-01-0145-FEDER-022170",
+          "before_sha256": "f70cc88606d21ce5d203f1f5d09b6440a9ae3d576a5b61216421ae4b81f6009b",
+          "after_sha256": "34ac8598209d1f46e563f15a0cf862866a527a9f43b023c17875eca90c9beb84"
+        }
+      ],
+      "appended_ids": []
+    },
+    "tasks": {
+      "logical_records": 1651775,
+      "logical_sha256": "d85b362d11f015267653662be78bfc61c064942092a8af6a4c9a130429142e44",
+      "replacements": [],
+      "appended_ids": [
+        "T-BIB-REVIEW-PRJ-CONGENTO-LISBOA-01-0145-FEDER-022170-outputs"
+      ]
+    }
+  },
+  "checkpoint_status": "pending_validation",
+  "field_change_parts": [
+    {
+      "path": "temp/reports/RUN-0013-deadlines-b99361c76d14495cbe5a8788418332c8/fields-0001.jsonl",
+      "bytes": 503,
+      "sha256": "6aec03e81a82538c8551bcd9cb3085ea53faa91c6c54c079913723661f6aedf5",
+      "records": 1
+    }
+  ],
+  "task_event_parts": [
+    {
+      "path": "temp/reports/RUN-0013-deadlines-b99361c76d14495cbe5a8788418332c8/events-0001.jsonl",
+      "bytes": 379,
+      "sha256": "8eefef62c3bc8b35cdc1b6506d6a3b6c18774c2cb94978864d45708f975204cd",
+      "records": 1
+    }
+  ]
+}

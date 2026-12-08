@@ -1,0 +1,58 @@
+{
+  "run_id": "RUN-0009",
+  "scope_id": "SCOPE-0001",
+  "start_checkpoint_id": "CP-0010",
+  "start_commit_sha": "5f2181b0e5a91bcafde2a3f19eb526668934a80e",
+  "started_at_utc": "2026-11-28T03:24:00.614471Z",
+  "authorization": "用户要求在 Windows 11 上继承现有数据，按既定范围递归执行 P3–P6，逐批提交并回读 GitHub。",
+  "authorized_stages": [
+    "P3",
+    "P4",
+    "P5",
+    "P6"
+  ],
+  "budget": {
+    "wall_clock_hours": 6,
+    "external_requests": 2000,
+    "manual_review_items": 200,
+    "paid_spend": 0
+  },
+  "status": "checkpointed_open",
+  "branch": "codex/p3-p6-cp11",
+  "external_requests_used": 24,
+  "manual_review_items_used": 13,
+  "cache_reuse_events": 0,
+  "paid_spend": 0,
+  "closure": false,
+  "research_cutoff_at_utc": "2026-11-26T05:24:08Z",
+  "start_sync_gate": {
+    "status": "passed",
+    "receipt": "temp/validation/cp10-windows-host-readback.json",
+    "receipt_sha256": "ff8388209ab232880152eefdfda5e00d3edba0651fd2014ff6317c5046761f82",
+    "canonical_commit_sha": "5f2181b0e5a91bcafde2a3f19eb526668934a80e"
+  },
+  "review_deadline_recovery": {
+    "original_clocks_preserved": true,
+    "next_known_deadline_at_utc": "2026-11-28T06:43:19Z",
+    "open_unknown_tasks": 65053,
+    "initial_unupgraded_overdue_tasks": 15502,
+    "due_open_unknown_tasks": 65023,
+    "field_status_changes": 15673,
+    "unupgraded_overdue_tasks": 0,
+    "maintenance_receipt": "temp/reports/RUN-0009-deadlines-20261128T032738482072Z.json",
+    "recompute_at_each_canonical_write_and_checkpoint": true,
+    "checked_at_utc": "2026-11-28T03:30:04.437307Z"
+  },
+  "sync_policy": "按批用本机 Git 普通推送并核对远端提交。",
+  "next_batch": "根据论文书目元数据和参考文献列表核对文献身份、施引与署名。等待仅凭允许材料无法核验的项目及科学问题。",
+  "end_checkpoint_id": "CP-0011",
+  "read_policy": "temp/reports/RUN-0009-bibliography-roadmap.json",
+  "scope_cutover": "temp/reports/RUN-0009-bibliography-cutover.json",
+  "existing_citing_work_bibliographies_reused": 7,
+  "checkpoint_status": "valid",
+  "checkpoint_validation_state": "passed",
+  "checkpoint_completed_at_utc": "2026-11-28T04:51:05.514043Z",
+  "checkpoint_wall_clock_hours": 1.4514,
+  "sync_state": "post_commit_independent_readback",
+  "post_commit_verification_url": "temp/validation/cp11-post-push.json"
+}

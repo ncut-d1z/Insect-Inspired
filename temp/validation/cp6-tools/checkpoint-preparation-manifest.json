@@ -1,0 +1,54 @@
+{
+  "prepared_at_utc": "2026-11-26T16:56:53.536668Z",
+  "scope_id": "SCOPE-0001",
+  "run_id": "RUN-0004",
+  "checkpoint_id": "CP-0006",
+  "baseline_commit": "82f759ce71e7b532f03cd4ba54a1fcc77c4f4006",
+  "baseline_tree": "27b8ac91e5e86fca891dc24e0f08134aaab96ebd",
+  "files": [
+    {
+      "path": "/workspace/scratch/2e518600ca4c/cp6_work/checkpoint_cp6.py",
+      "bytes": 51023,
+      "sha256": "cf760430bde950422fe27274194978e7efddca63b5c9f8e3328c69eab8514760"
+    },
+    {
+      "path": "/workspace/scratch/2e518600ca4c/cp6_work/finalize_cp6.py",
+      "bytes": 16252,
+      "sha256": "35e08d74a753f547ffb3e8cf8511e39e371417afb5256b00acb1e55ba16c76ed"
+    },
+    {
+      "path": "/workspace/scratch/2e518600ca4c/cp6_work/CHECKPOINT-RUN.md",
+      "bytes": 6736,
+      "sha256": "9ebebbdf8ec4f78aba315c146e6536e6028b7da4b821bcd1f49e07165ac9f061"
+    },
+    {
+      "path": "/workspace/scratch/2e518600ca4c/cp6_work/checkpoint-preflight.json",
+      "bytes": 1870,
+      "sha256": "fbd690666ee8f451f947b13728ea5a63f3c5b89e1a0c15f057af394ab410f64a"
+    }
+  ],
+  "dependencies": [
+    {
+      "path": "/workspace/scratch/9d487ee78414/p3p6_work/storage.py",
+      "bytes": 3112,
+      "sha256": "c2ec74208b22b338d25700ce61f4f8cc272ec66b3a53eca5bccdd748e5071cbd"
+    }
+  ],
+  "canonical_write_whitelist": [
+    "README.md",
+    "temp/change-log.md",
+    "temp/progress.md",
+    "temp/reports/P3-P6-CP0006.md",
+    "temp/runs/RUN-0004.json",
+    "temp/snapshots/checkpoints/CP-0006.json"
+  ],
+  "implementation_note": "Counts and all 19 preservation checks derive from complete logical canonical data; integration declared deltas and changed_records must reconcile exactly. Finalization verifies root-archived QA without adding files outside the six-path whitelist.",
+  "has_not_executed_candidate_or_finalizer": true,
+  "previous_preparation_manifest_sha256": "0d6cf7c774cc5a69bce2f4a0a51badb64e0c9112928736afc8b7edc128ef9814",
+  "revision_note": "Adds fresh input freeze, exact finalizer input/receipt binding, export inventory equality, and Singapore visible dates. Frozen dependencies retain their original exact hashes.",
+  "binding_preflight": {
+    "path": "/workspace/scratch/2e518600ca4c/cp6_qa/binding-preflight.json",
+    "bytes": 1571,
+    "sha256": "21f9110518424c2a3cfe8b5d8deb08961f9c61b9e7217cf2f7d6850d7370605d"
+  }
+}

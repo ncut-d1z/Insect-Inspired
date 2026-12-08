@@ -1,0 +1,119 @@
+{
+  "report_type": "P2_offline_browser_validation",
+  "scope_id": "SCOPE-0001",
+  "checkpoint_id": "CP-0002",
+  "run_at_utc": "2026-11-26T06:25:42.582Z",
+  "browser_package": "@sparticuz/chromium 158.0.0",
+  "viewports": [
+    {
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "width": 390,
+      "height": 844
+    }
+  ],
+  "passed": 23,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "Ten fixed tables",
+      "status": "passed"
+    },
+    {
+      "name": "Twenty initial Work rows",
+      "status": "passed"
+    },
+    {
+      "name": "Case-insensitive key search",
+      "status": "passed"
+    },
+    {
+      "name": "Author multi-token search",
+      "status": "passed"
+    },
+    {
+      "name": "Institution search",
+      "status": "passed"
+    },
+    {
+      "name": "Year search",
+      "status": "passed"
+    },
+    {
+      "name": "No-match search",
+      "status": "passed"
+    },
+    {
+      "name": "Clear restores all records",
+      "status": "passed"
+    },
+    {
+      "name": "L06 filter preserves empty evidence table",
+      "status": "passed"
+    },
+    {
+      "name": "Eligible filter does not invent evidence",
+      "status": "passed"
+    },
+    {
+      "name": "Expand all abstracts",
+      "status": "passed"
+    },
+    {
+      "name": "Collapse all abstracts",
+      "status": "passed"
+    },
+    {
+      "name": "Year ascending sort",
+      "status": "passed"
+    },
+    {
+      "name": "Year descending sort",
+      "status": "passed"
+    },
+    {
+      "name": "Key ascending sort",
+      "status": "passed"
+    },
+    {
+      "name": "Back-to-top anchor",
+      "status": "passed"
+    },
+    {
+      "name": "Keyboard reaches theme filter",
+      "status": "passed"
+    },
+    {
+      "name": "Mobile page fits viewport",
+      "status": "passed"
+    },
+    {
+      "name": "No browser script errors",
+      "status": "passed",
+      "details": []
+    },
+    {
+      "name": "No external runtime dependency requests",
+      "status": "passed",
+      "details": []
+    },
+    {
+      "name": "Local deliverable links exist",
+      "status": "passed",
+      "details": []
+    },
+    {
+      "name": "Readable without JavaScript",
+      "status": "passed"
+    },
+    {
+      "name": "Native abstract disclosure without JavaScript",
+      "status": "passed"
+    }
+  ],
+  "html_sha256": "ecb024dfcff093925621591d7f6a14231e579d114d5ff1871fdaf99079fcb18f",
+  "script_sha256": "01b415cadd4c915a5553404e6131245bf275250a3728795fb1802e7567bd361d",
+  "notes": "Runtime test and screenshots use only the local HTML. Screenshots and test code remain private; no source PDFs or credentials are in the deliverable."
+}

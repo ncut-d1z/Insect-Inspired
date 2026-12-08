@@ -1,0 +1,66 @@
+{
+  "run_id": "RUN-0018",
+  "checkpoint_id": "CP-0020",
+  "maintenance_only": true,
+  "query_ids": [
+    "Q-RUN18-GAP-RECONCILE-MED06-EP-102777-P1-A1",
+    "Q-RUN18-GAP-RECONCILE-MED06-EP-4569678-P1-A1",
+    "Q-RUN18-GAP-RECONCILE-MED06-EP-4569678-P1-A2",
+    "Q-RUN18-GAP-RECONCILE-MED06-EP-5336886-P1-A1",
+    "Q-RUN18-GAP-RECONCILE-MED06-EP-5336886-P1-A2",
+    "Q-RUN18-GAP-RECONCILE-MED06-EP-5336886-P1-A3"
+  ],
+  "added_counts": {
+    "queries": 6,
+    "source-observations": 6,
+    "tasks": 3
+  },
+  "input_receipts": {
+    "temp/query-results/Q-RUN18-GAP-RECONCILE-MED06-EP-5336886-P1-A3.json": "07ec8718cb082a912f22e996a9c9ed0f7b9d244af1fb59d68f31422a014124cd",
+    "temp/query-results/Q-RUN18-GAP-RECONCILE-MED06-EP-5336886-P1-A2.json": "d74c4e4ca97fd290c9af6515b1accce7429ad8d7c4a763750555454c9de60b10",
+    "temp/query-results/Q-RUN18-GAP-RECONCILE-MED06-EP-5336886-P1-A1.json": "5d0def2cc04ddb8ab41389b25c2b7f5cf3459feb1b063237b9e77265d04de1b3",
+    "temp/query-results/Q-RUN18-GAP-RECONCILE-MED06-EP-4569678-P1-A1.json": "099c58db6ff90d1ce3b41805e632572b583429b93fe93fdd7babc6cacec9412e",
+    "temp/query-results/Q-RUN18-GAP-RECONCILE-MED06-EP-102777-P1-A1.json": "cfb6b7db434377d4b14b8b42538564ef9b376d4ebd1ee6538f6c682bd7d40ede",
+    "temp/query-results/Q-RUN18-GAP-RECONCILE-MED06-EP-4569678-P1-A2.json": "e218824b9afbbc51115c0ecda7916525dedef6c9dc40621413531783eacd3d60"
+  },
+  "before_commit": "37e95b90c230763bb9423420d651d8bdb7a709bb",
+  "datasets": {
+    "queries": {
+      "logical_records": 7959,
+      "logical_sha256": "7140d7eeccf1a075e06f3d839720b543f491d59adcc0730f1e202dc496d9a293",
+      "replacements": [],
+      "appended_ids": [
+        "Q-RUN18-GAP-RECONCILE-MED06-EP-102777-P1-A1",
+        "Q-RUN18-GAP-RECONCILE-MED06-EP-4569678-P1-A1",
+        "Q-RUN18-GAP-RECONCILE-MED06-EP-4569678-P1-A2",
+        "Q-RUN18-GAP-RECONCILE-MED06-EP-5336886-P1-A1",
+        "Q-RUN18-GAP-RECONCILE-MED06-EP-5336886-P1-A2",
+        "Q-RUN18-GAP-RECONCILE-MED06-EP-5336886-P1-A3"
+      ]
+    },
+    "source-observations": {
+      "logical_records": 7960,
+      "logical_sha256": "059267b0a89d622bfcd01f5b7317b1b55962df831ccf4fd69cbd2d5e459718dc",
+      "replacements": [],
+      "appended_ids": [
+        "OBS-Q-RUN18-GAP-RECONCILE-MED06-EP-102777-P1-A1",
+        "OBS-Q-RUN18-GAP-RECONCILE-MED06-EP-4569678-P1-A1",
+        "OBS-Q-RUN18-GAP-RECONCILE-MED06-EP-4569678-P1-A2",
+        "OBS-Q-RUN18-GAP-RECONCILE-MED06-EP-5336886-P1-A1",
+        "OBS-Q-RUN18-GAP-RECONCILE-MED06-EP-5336886-P1-A2",
+        "OBS-Q-RUN18-GAP-RECONCILE-MED06-EP-5336886-P1-A3"
+      ]
+    },
+    "tasks": {
+      "logical_records": 4481485,
+      "logical_sha256": "632bd90173836f40d3fc5237c4157c4ac6a7c70c20aaf9553773b60cf9859d4c",
+      "replacements": [],
+      "appended_ids": [
+        "T-references-W-R11-156faf5efc5e24ac73f4",
+        "T-references-W-R11-098771f8ad886783be55",
+        "T-references-W-R11-47a81c61cb98ec40bb97"
+      ]
+    }
+  },
+  "checkpoint_status": "pending_validation"
+}

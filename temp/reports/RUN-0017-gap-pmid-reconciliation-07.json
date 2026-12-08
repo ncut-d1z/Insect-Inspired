@@ -1,0 +1,59 @@
+{
+  "run_id": "RUN-0017",
+  "checkpoint_id": "CP-0019",
+  "maintenance_only": true,
+  "query_ids": [
+    "Q-RUN17-GAP-EXACT-PMID-07-A1"
+  ],
+  "added_counts": {
+    "queries": 1,
+    "source-observations": 1,
+    "tasks": 16
+  },
+  "input_receipts": {
+    "temp/query-results/Q-RUN17-GAP-EXACT-PMID-07-A1.json": "382f160ff57b854eb8f3a19952d7745efe9487899e0b1ac86f742a56e6357df2"
+  },
+  "before_commit": "90bd34f70a67455570f16fdd4c2a240d5b6b844a",
+  "datasets": {
+    "queries": {
+      "logical_records": 7140,
+      "logical_sha256": "79cad71681132ecb7c603711871df7911733e789161e7f62ed3783af95209013",
+      "replacements": [],
+      "appended_ids": [
+        "Q-RUN17-GAP-EXACT-PMID-07-A1"
+      ]
+    },
+    "source-observations": {
+      "logical_records": 7141,
+      "logical_sha256": "1ac5e17150d63eb4c9e2807cd657357379bd1bd3c29d9c5ff79031a5b156dc97",
+      "replacements": [],
+      "appended_ids": [
+        "OBS-Q-RUN17-GAP-EXACT-PMID-07-A1"
+      ]
+    },
+    "tasks": {
+      "logical_records": 3977210,
+      "logical_sha256": "de3699ccec1b911eebd621adf1b3505d345d444d4c2cf5340f3b1499250f4c96",
+      "replacements": [],
+      "appended_ids": [
+        "T-references-W-R11-cba45ae833614180888a",
+        "T-references-W-R11-957fa6e8004c60c02d9c",
+        "T-references-W-R11-1aafd57a6fcc049fef4d",
+        "T-references-W-R11-4d02c913e456fe69cd3c",
+        "T-references-W-R11-7af797757a640ea0ac5f",
+        "T-references-W-R11-7d9a97b7492fb49e2525",
+        "T-references-W-R11-0135917df855ed3359fb",
+        "T-references-W-R11-64ff2edfaadb294e3bee",
+        "T-references-W-R11-e540c287f825d17f87dc",
+        "T-references-W-R11-a1282273522de2436472",
+        "T-references-W-R11-9b294030716b0e03ca88",
+        "T-references-W-R11-75bea072af58aa21e68f",
+        "T-references-W-R11-c32239d2a938cbce7813",
+        "T-references-W-R11-ba3ce47e770fb196c07b",
+        "T-references-W-R11-4dc1e011e2bb3b000cff",
+        "T-references-W-R11-f4041b983841400573b5"
+      ]
+    }
+  },
+  "checkpoint_status": "pending_validation"
+}

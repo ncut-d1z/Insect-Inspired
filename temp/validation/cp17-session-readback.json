@@ -1,0 +1,117 @@
+{
+  "run_id": "RUN-0015",
+  "checkpoint_id": "CP-0017",
+  "assessed_at_utc": "2026-11-30T04:40:40.101Z",
+  "research_activity": "paused_budget",
+  "formal_validation": "incomplete",
+  "workspace_state": "unavailable_during_formal_QA",
+  "last_native_research_readback": "1c268657056a08390e4f2a16c35c3509b42bbc9f",
+  "frozen_candidate_commit": "2306310581b503231b6ab53038fbca1918b66c24",
+  "complete_cursor_publication": "8eea2048d3b3f6f6febf522200eb7bcf2aa7bce0",
+  "complete_portable_views_commit": "2e9b884e8d431f0342bd0bcecbb2448be2cb8b70",
+  "last_native_export_shard_commit": "a1cb08ef23ca19f78bd43231f9db302b49029d64",
+  "last_native_observations": {
+    "semantic_audit": "No final report was observed. The last observed running section was generic.",
+    "schema_validation": {
+      "hash_reused_rows": 4305462,
+      "fresh_validated_rows": 138174
+    },
+    "double_generation": {
+      "status": "passed",
+      "identical_physical_files": 669,
+      "counts": {
+        "canonical_works": 139009,
+        "graph_edges": 382608,
+        "entity_relations": 501412,
+        "active_assessments": 72,
+        "paths": 72,
+        "path_gaps": 0
+      },
+      "evidence": "Observed from the two complete output directories before workspace interruption; the full determinism report was not committed at that time."
+    },
+    "bibtex": {
+      "status": "passed",
+      "bibtex_entries": 139009,
+      "checked_original_titles": 139009,
+      "roundtripped_distinct_keys": 139009,
+      "missing_keys": 0,
+      "extra_keys": 0,
+      "warning_count": 106,
+      "input_sha256": "7c646aa87cf83387c539c64aa102fa4e3d731c9f88f86cfc88a079b4de8a19e9"
+    },
+    "offline_browsers": {
+      "chrome": {
+        "passed": false,
+        "completed_page_checks": 0
+      },
+      "edge": {
+        "passed": false,
+        "completed_page_checks": 0
+      },
+      "error": "socket() failed: Operation not permitted",
+      "alternate_host": "Cloud browser inventory had Chrome/Chromium only."
+    }
+  },
+  "native_portable_readback": {
+    "status": "passed",
+    "commit": "2e9b884e8d431f0342bd0bcecbb2448be2cb8b70",
+    "files": [
+      {
+        "path": "ref.bib",
+        "bytes": 76603947,
+        "sha256": "7c646aa87cf83387c539c64aa102fa4e3d731c9f88f86cfc88a079b4de8a19e9",
+        "git_blob": "f4b25289b41ce9012c3cd704a1ff1e4fb19968af"
+      },
+      {
+        "path": "ref.html",
+        "bytes": 11199,
+        "sha256": "f5a04913d7aea3053f1bf58ae6a71d4868dec68f4f01d1eb823023ce0b126ba6",
+        "git_blob": "fcf81d54e21d7e6f27e606b8c944396eef31137a"
+      },
+      {
+        "path": "misc.html",
+        "bytes": 2626,
+        "sha256": "354af03bd4d04e1c30099431df19c4b503ed2ee9af416945e635dc3b9c98a50a",
+        "git_blob": "cbd279776197b4a853cb8ded8a9ef5b335c80feb"
+      },
+      {
+        "path": "ref-data/index.css",
+        "bytes": 4174,
+        "sha256": "697815005cc6d2f19f9bf4a5e8ab0e7778cf198b10f2a418e7691742df9944cc",
+        "git_blob": "a4ebb80d20686415a2f47b956a603705edf85b70"
+      },
+      {
+        "path": "ref-data/index.js",
+        "bytes": 6739,
+        "sha256": "36809472a20dccf93f38f805df5191cf797d57a43d1856cad7ed96182c8071d1",
+        "git_blob": "c06d826a3b4a0e5de69eda7f235b9eddd08b2135"
+      },
+      {
+        "path": "ref-data/topics.js",
+        "bytes": 9150,
+        "sha256": "232f1c4e139bdc0287ca094b3580366a3e244a573d8ce16a607252d9159155e1",
+        "git_blob": "4ebf12990ff78e5c02c15de65cb9caf06045894f"
+      },
+      {
+        "path": "ref-data/misc.js",
+        "bytes": 31996659,
+        "sha256": "34cc9a4b9c99912510dfd53f351ec815c09d0dc3a370cf51eb08ba6439312538",
+        "git_blob": "e250e1925b1263995f891d0b3fbc929ae388f3bb"
+      }
+    ],
+    "parts": 16
+  },
+  "science": {
+    "count_proof": "temp/validation/run15-scientific-readback.json",
+    "frontier": "temp/reports/RUN-0015-next-frontier.json",
+    "queue_sha256": "11d197ab48f3752c9575117d1c305fd8a95fd0dd4dc438ecd18cab8c9341e2d3",
+    "canonical_works": 139009,
+    "canonical_edges": 382608,
+    "queue_count": 125496
+  },
+  "open_gates": [
+    "complete_semantic_audit_report",
+    "two_offline_browser_runs",
+    "direct_publication_and_readback_of_all_669_flat_export_paths"
+  ]
+}

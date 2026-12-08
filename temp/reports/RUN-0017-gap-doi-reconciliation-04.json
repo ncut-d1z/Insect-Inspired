@@ -1,0 +1,64 @@
+{
+  "run_id": "RUN-0017",
+  "checkpoint_id": "CP-0019",
+  "maintenance_only": true,
+  "query_ids": [
+    "Q-RUN17-GAP-EXACT-DOI-04-A1",
+    "Q-RUN17-P5-HENSLER-DOI-A1",
+    "Q-RUN17-P5P6-HENSLER-DOI-A1",
+    "Q-RUN17-P5P6-HENSLER-TITLE-A1"
+  ],
+  "added_counts": {
+    "queries": 4,
+    "source-observations": 4,
+    "tasks": 9
+  },
+  "input_receipts": {
+    "temp/query-results/Q-RUN17-GAP-EXACT-DOI-04-A1.json": "06e633ced3bcd38c0f47b5cec1924f6a477e27f9cc9879da72a17a3d360ed3e6",
+    "temp/query-results/Q-RUN17-P5-HENSLER-DOI-A1.json": "d316d707f540d99badfbfdaa0f7697e942544a62b43ab296cfedc42fe6896491",
+    "temp/query-results/Q-RUN17-P5P6-HENSLER-TITLE-A1.json": "730b78d3bfe41a2fd7220322fbadd2f3c7f08437264e9ab5f0a1fb2764abedd3",
+    "temp/query-results/Q-RUN17-P5P6-HENSLER-DOI-A1.json": "7ec65993b5d0c0479cc94418544ab139d80e942f864f4c8a363a6b574ba2a4e4"
+  },
+  "before_commit": "abf1f27a53e11a09137db82752d251c1715ade4c",
+  "datasets": {
+    "queries": {
+      "logical_records": 5914,
+      "logical_sha256": "aba5847862f2ea8335c46eb1ab69e1f72b90dd2283412cb843af80c25cda9cb9",
+      "replacements": [],
+      "appended_ids": [
+        "Q-RUN17-GAP-EXACT-DOI-04-A1",
+        "Q-RUN17-P5-HENSLER-DOI-A1",
+        "Q-RUN17-P5P6-HENSLER-DOI-A1",
+        "Q-RUN17-P5P6-HENSLER-TITLE-A1"
+      ]
+    },
+    "source-observations": {
+      "logical_records": 5915,
+      "logical_sha256": "696200d863855db0bf1a3f63952d267545030f158ddc509a9edb41463c9d865b",
+      "replacements": [],
+      "appended_ids": [
+        "OBS-Q-RUN17-GAP-EXACT-DOI-04-A1",
+        "OBS-Q-RUN17-P5-HENSLER-DOI-A1",
+        "OBS-Q-RUN17-P5P6-HENSLER-DOI-A1",
+        "OBS-Q-RUN17-P5P6-HENSLER-TITLE-A1"
+      ]
+    },
+    "tasks": {
+      "logical_records": 3127263,
+      "logical_sha256": "135016037dc24984a47a84dcdb705875f23332893eabfc3680a7217cf7d24e92",
+      "replacements": [],
+      "appended_ids": [
+        "T-references-W-R11-7a854117dd9d317bcc8a",
+        "T-references-W-R11-f884fbecc58b5008287e",
+        "T-references-W-R11-db9e4f418b2b2f7f61e3",
+        "T-references-W-R11-1d8b5f55f5620dcf290d",
+        "T-references-W-R11-aef51a89f14a88444a44",
+        "T-references-W-R11-0f93f26a4ddd78747f7f",
+        "T-references-W-R11-9fd62cc8084e0300e1b5",
+        "T-references-W-R11-3ba7fcc74d82025e3063",
+        "T-references-W-R11-bc88ae9874fe623975b9"
+      ]
+    }
+  },
+  "checkpoint_status": "pending_validation"
+}

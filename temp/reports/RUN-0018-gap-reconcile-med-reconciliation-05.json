@@ -1,0 +1,44 @@
+{
+  "run_id": "RUN-0018",
+  "checkpoint_id": "CP-0020",
+  "maintenance_only": true,
+  "query_ids": [
+    "Q-RUN18-GAP-RECONCILE-MED05-EP-6419554-P1-A1"
+  ],
+  "added_counts": {
+    "queries": 1,
+    "source-observations": 1,
+    "tasks": 1
+  },
+  "input_receipts": {
+    "temp/query-results/Q-RUN18-GAP-RECONCILE-MED05-EP-6419554-P1-A1.json": "e061e4ffb9d158cefda2d147c93839e520dbc1e3e02623c2cda959f1c276fd7b"
+  },
+  "before_commit": "808ef69e64a9dad6628e494066bae73899f07960",
+  "datasets": {
+    "queries": {
+      "logical_records": 7925,
+      "logical_sha256": "26f386b5b091ecad6ab5e059898d02863af6e7b67d9bac346bb0efc2fb97c324",
+      "replacements": [],
+      "appended_ids": [
+        "Q-RUN18-GAP-RECONCILE-MED05-EP-6419554-P1-A1"
+      ]
+    },
+    "source-observations": {
+      "logical_records": 7926,
+      "logical_sha256": "89aef5de21e29ece8aeaac38f50474336643bf45014a6102ea6c5dcc00d05132",
+      "replacements": [],
+      "appended_ids": [
+        "OBS-Q-RUN18-GAP-RECONCILE-MED05-EP-6419554-P1-A1"
+      ]
+    },
+    "tasks": {
+      "logical_records": 4464356,
+      "logical_sha256": "f1ef57f181dc650951ff88c9ee10270f003e5937277dff85b4cfc10537b620b1",
+      "replacements": [],
+      "appended_ids": [
+        "T-references-W-R11-c5e34dcf32a9f44aa50e"
+      ]
+    }
+  },
+  "checkpoint_status": "pending_validation"
+}

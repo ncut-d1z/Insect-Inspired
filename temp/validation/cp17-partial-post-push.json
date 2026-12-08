@@ -1,0 +1,169 @@
+{
+  "status": "passed_for_documented_partial_scope",
+  "checkpoint_id": "CP-0017",
+  "run_id": "RUN-0015",
+  "branch": "main",
+  "verified_remote": "https://github.com/ncut-d1z/Insect-Inspired.git",
+  "commit": "62963328fd4b436778307887cab6ead8039566bb",
+  "tree": "4676042f1ee7a0ad56d21ceb6b32a336eec2e02f",
+  "verified_at_utc": "2026-11-30T05:09:33.418Z",
+  "checkpoint_status": "invalid",
+  "archival_state": "paused_budget",
+  "formal_validation": "incomplete",
+  "full_repository_artifact_seal": false,
+  "physical_checkpoint_sha256": "6a355160d70d1a2d55d8508677f59a8dde69ca701a6e92df7dcf5da79d4b6293",
+  "logical_checkpoint_sha256": "f449beff33ae22ed544278a7f029f743a7a9ff8e250f7372dd4434171a7268a6",
+  "logical_checkpoint_bytes": 722833054,
+  "canonical_works": 139009,
+  "citation_edges": 382608,
+  "new_works": 15465,
+  "new_edges": 46128,
+  "new_source_reference_positions": 51896,
+  "canonical_parents": 1024,
+  "already_processed_parent_tickets_repeated": 0,
+  "continuing_recursive_tasks": 125496,
+  "frontier_sha256": "11d197ab48f3752c9575117d1c305fd8a95fd0dd4dc438ecd18cab8c9341e2d3",
+  "next": {
+    "depth": 4,
+    "doi": "10.1016/j.cub.2015.06.002",
+    "epmc": null,
+    "openalex": null,
+    "parent_work_id": "W-R10-c45d6b60d5f223fd3436",
+    "prior_cursor": null,
+    "prior_event": 1,
+    "prior_state": "pending",
+    "task_id": "T-references-W-R11-a27b371e7dc3c54bc470",
+    "work_id": "W-R11-a27b371e7dc3c54bc470",
+    "work_key": "Temizer2015"
+  },
+  "verified_input_path_sha256": {
+    "temp/snapshots/checkpoints/CP-0017.json": "6a355160d70d1a2d55d8508677f59a8dde69ca701a6e92df7dcf5da79d4b6293",
+    "temp/reports/RUN-0015-next-frontier.json": "5e9f325305b7bf4980039189dc4ed03e172be1b179685f059352d16c4d14728a",
+    "temp/validation/run15-scientific-readback.json": "20acf386a698257c4cbea9ea86a8abb6901c7ebf6ec0689adcab5be45ea180f8",
+    "temp/runs/RUN-0015.json": "6033477af6158135996e8786aa02a8c6df96af5f03e799666290e1d1ac843e88",
+    "temp/validation/cp17-partial-validation.json": "38175bcfec1771b266e3a2edb3fc4c1ca399acaaeab4d72ce2ce5fa19e383238"
+  },
+  "ordinary_root_bibliography": {
+    "path": "ref.bib",
+    "git_blob": "f4b25289b41ce9012c3cd704a1ff1e4fb19968af",
+    "bytes": 76603947,
+    "sha256": "7c646aa87cf83387c539c64aa102fa4e3d731c9f88f86cfc88a079b4de8a19e9",
+    "entries": 139009
+  },
+  "portal_files_reconstructed_from_remote_encoded_parts": {
+    "commit": "2e9b884e8d431f0342bd0bcecbb2448be2cb8b70",
+    "files": [
+      {
+        "path": "ref.bib",
+        "bytes": 76603947,
+        "sha256": "7c646aa87cf83387c539c64aa102fa4e3d731c9f88f86cfc88a079b4de8a19e9",
+        "oid": "f4b25289b41ce9012c3cd704a1ff1e4fb19968af",
+        "parts": 6
+      },
+      {
+        "path": "ref.html",
+        "bytes": 11199,
+        "sha256": "f5a04913d7aea3053f1bf58ae6a71d4868dec68f4f01d1eb823023ce0b126ba6",
+        "oid": "fcf81d54e21d7e6f27e606b8c944396eef31137a",
+        "parts": 1
+      },
+      {
+        "path": "misc.html",
+        "bytes": 2626,
+        "sha256": "354af03bd4d04e1c30099431df19c4b503ed2ee9af416945e635dc3b9c98a50a",
+        "oid": "cbd279776197b4a853cb8ded8a9ef5b335c80feb",
+        "parts": 1
+      },
+      {
+        "path": "ref-data/index.css",
+        "bytes": 4174,
+        "sha256": "697815005cc6d2f19f9bf4a5e8ab0e7778cf198b10f2a418e7691742df9944cc",
+        "oid": "a4ebb80d20686415a2f47b956a603705edf85b70",
+        "parts": 1
+      },
+      {
+        "path": "ref-data/index.js",
+        "bytes": 6739,
+        "sha256": "36809472a20dccf93f38f805df5191cf797d57a43d1856cad7ed96182c8071d1",
+        "oid": "c06d826a3b4a0e5de69eda7f235b9eddd08b2135",
+        "parts": 1
+      },
+      {
+        "path": "ref-data/topics.js",
+        "bytes": 9150,
+        "sha256": "232f1c4e139bdc0287ca094b3580366a3e244a573d8ce16a607252d9159155e1",
+        "oid": "4ebf12990ff78e5c02c15de65cb9caf06045894f",
+        "parts": 1
+      },
+      {
+        "path": "ref-data/misc.js",
+        "bytes": 31996659,
+        "sha256": "34cc9a4b9c99912510dfd53f351ec815c09d0dc3a370cf51eb08ba6439312538",
+        "oid": "e250e1925b1263995f891d0b3fbc929ae388f3bb",
+        "parts": 5
+      }
+    ],
+    "verified_at_utc": "2026-11-30T04:59:55.753Z",
+    "method": "GitHub object readback, every encoded part, gzip stream, uncompressed file and Git blob identifier checked"
+  },
+  "cursor_readback": {
+    "method": "After publication, fetched the archive header and immutable queue pointers at the archive commit; read all Git task shards again, reconstructed the complete logical serialization and checked its SHA-256 and byte count.",
+    "commit": "62963328fd4b436778307887cab6ead8039566bb",
+    "logical_sha256": "f449beff33ae22ed544278a7f029f743a7a9ff8e250f7372dd4434171a7268a6",
+    "logical_bytes": 722833054,
+    "physical_header_sha256": "6a355160d70d1a2d55d8508677f59a8dde69ca701a6e92df7dcf5da79d4b6293",
+    "immutable_pointer_sha256": "b514613a7dbe35c68cc089d09b00ebd20967766def8f25a3b0e9eee342aea3e6",
+    "immutable_index_sha256": "8615bcf7071b467e83cf90875431fd24baaf5fb87e10d7f33f45c91ec9cd2ced",
+    "physical_task_shards": 383,
+    "physical_task_shard_bytes": 799246692,
+    "task_cursors": 1958677,
+    "unresolved_tasks": 1957697,
+    "verified_at_utc": "2026-11-30T05:09:23.043Z"
+  },
+  "unchanged_immutable_queue_git_tree": {
+    "compared_commits": [
+      "8eea2048d3b3f6f6febf522200eb7bcf2aa7bce0",
+      "a1cb08ef23ca19f78bd43231f9db302b49029d64",
+      "62963328fd4b436778307887cab6ead8039566bb"
+    ],
+    "unchanged_queue_subtree": "b2402d53f52f802647472a4065852b9e4adad28b",
+    "verified_at_utc": "2026-11-30T05:06:55.848Z"
+  },
+  "supporting_raw_cursor_sha256_verification": {
+    "verified_at_utc": "2026-11-30T05:14:35.321Z",
+    "commit": "a1cb08ef23ca19f78bd43231f9db302b49029d64",
+    "physical_parts": 383,
+    "physical_part_bytes": 799246692,
+    "task_cursors": 1958677,
+    "unresolved_tasks": 1957697,
+    "old_logical_sha256": "47fce7911db223816a2a146af76b60a2558d9880e65310607c397d9d8feb92bc",
+    "old_logical_bytes": 722831652,
+    "immutable_task_collections_sha256": "b514613a7dbe35c68cc089d09b00ebd20967766def8f25a3b0e9eee342aea3e6"
+  },
+  "remote_export_accounting": {
+    "double_generated": 669,
+    "direct_at_expected_paths": 98,
+    "additional_reproduced_only_from_package": 4,
+    "remaining_without_readback": 567
+  },
+  "native_semantic_final_result": null,
+  "native_offline_browser_suites_passed": 0,
+  "last_valid_checkpoint": "CP-0015",
+  "operational_base": "CP-0016",
+  "frozen_commit_for_replaying_669_exports": "8eea2048d3b3f6f6febf522200eb7bcf2aa7bce0",
+  "read_only_recovery_commands": [
+    "python3 scripts/partitioned_checkpoint.py temp/snapshots/checkpoints/CP-0017.json",
+    "python3 scripts/run15_resume.py --materialize ../RUN-0015-frontier-recovered.json"
+  ],
+  "temporary_data_pr": {
+    "number": 1,
+    "state": "closed",
+    "merged": false,
+    "staging_branches": [
+      "sync/run15-bibliography-prefix",
+      "sync/run15-bibliography-suffix",
+      "sync/run15-bibliography-readback"
+    ]
+  },
+  "raw_shard_readback_recorded_at_utc": "2026-11-30T05:14:44.279Z"
+}
