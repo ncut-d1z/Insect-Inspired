@@ -481,7 +481,9 @@ fulltext_status 固定为 pending、available_unverified、available_verified、
 
 要在离线环境中完整使用两页和页间切换，将两个 HTML 和包含上述四个文件的 `ref-data/` 文件夹一起复制，保持 `ref-data/` 与两个 HTML 同级。在开启 JavaScript 的浏览器里直接打开 HTML 即可浏览、搜索、排序和翻页。网页运行时无需 `ref.bib`、`temp/`、`scripts/` 或本地服务器。点击 DOI 后访问外部网站需要联网。
 
-只需下载展示文件时，在 Bash（Windows 可用 Git Bash）中运行以下命令。命令先获取 GitHub `main` 的提交和目录元数据，再按路径下载 `ref.html`、`misc.html` 和 `ref-data/` 下的所有文件。网页文件输出到 `Insect-Inspired-web/`，Git 元数据放在单独的 `Insect-Inspired-git/` 中，两者都应是尚不存在的目录。
+只需下载展示文件时，使用下方与你的终端匹配的命令。命令先获取 GitHub `main` 的提交和目录元数据，再按路径下载 `ref.html`、`misc.html` 和 `ref-data/` 下的所有文件。网页文件输出到 `Insect-Inspired-web/`，Git 元数据放在单独的 `Insect-Inspired-git/` 中，两者都应是尚不存在的目录。
+
+#### Bash（Linux、macOS 或 Windows Git Bash）
 
 ```bash
 git clone --filter=blob:none --no-checkout --depth=1 --single-branch --no-tags --branch main \
@@ -497,6 +499,46 @@ git clone --filter=blob:none --no-checkout --depth=1 --single-branch --no-tags -
       git cat-file blob "HEAD:$path" > "$target"
     done
 )
+```
+
+#### Windows PowerShell
+
+安装 Git for Windows 后，在 Windows PowerShell 5.1 或 PowerShell 7 中运行。脚本直接复制 Git 输出的原始字节。
+
+```powershell
+& {
+  $ErrorActionPreference = 'Stop'
+  $repo = Join-Path (Get-Location).Path 'Insect-Inspired-git'
+  $output = Join-Path (Get-Location).Path 'Insect-Inspired-web'
+  if ((Test-Path -LiteralPath $repo) -or (Test-Path -LiteralPath $output)) {
+    throw '请在这两个目录均不存在的位置运行。'
+  }
+
+  $git = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+  & $git clone --filter=blob:none --no-checkout --depth=1 --single-branch --no-tags --branch main 'https://github.com/ncut-d1z/Insect-Inspired.git' $repo
+  if ($LASTEXITCODE -ne 0) { throw 'Git 克隆失败。' }
+
+  $paths = & $git -C $repo ls-tree -r --name-only HEAD -- ref.html misc.html ref-data/
+  if ($LASTEXITCODE -ne 0) { throw '读取展示文件清单失败。' }
+  foreach ($path in $paths) {
+    $target = Join-Path $output $path
+    [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $target))
+    $start = [System.Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = $git
+    $start.WorkingDirectory = $repo
+    $start.Arguments = 'cat-file blob "HEAD:{0}"' -f $path
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $process = [System.Diagnostics.Process]::Start($start)
+    try {
+      $file = [System.IO.File]::Open($target, 'CreateNew')
+      try { $process.StandardOutput.BaseStream.CopyTo($file) }
+      finally { $file.Dispose() }
+      $process.WaitForExit()
+      if ($process.ExitCode -ne 0) { throw "下载失败：$path" }
+    } finally { $process.Dispose() }
+  }
+}
 ```
 
 双击 `ref.html` 浏览 L01–L09，双击 `misc.html` 浏览 U00。主题选择、清除筛选和返回顶部支持键盘操作。U00 每页最多 50 行。原有 U00 文献锚点会跳至新页对应记录。
