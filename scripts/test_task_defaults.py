@@ -103,5 +103,29 @@ class AuthorDefaultsTest(unittest.TestCase):
         self.assertEqual(restored[-1]['affiliation_history'], [{'id': 'O1'}])
 
 
+class AdditionalDefaultsTest(unittest.TestCase):
+    def test_sparse_audit_keeps_logical_offsets_and_missing_values(self):
+        from audit_run11_checkpoint import LogicalRows
+
+        full = b'{"version_id":"V1","field_states":{},"file_records":[],"version_date":null}'
+        missing = b'{"version_id":"V2"}'
+        raw = b'\n'.join([full] * 40 + [missing]) + b'\n'
+        stored, part = partition_payload('versions', 'versions.jsonl', raw, 41)
+        self.assertEqual(part['storage']['encoding'], 'versions-defaults-v1')
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / part['path']).write_bytes(stored)
+            rows = LogicalRows(base, 'versions.jsonl', [part])
+            try:
+                offsets = [(rows.position, row) for row in rows]
+                for offset, row in reversed(offsets):
+                    self.assertEqual(rows.read_at(offset), row)
+                self.assertIsNone(offsets[0][1]['version_date'])
+                self.assertNotIn('version_date', offsets[-1][1])
+                self.assertNotIn('field_states', offsets[-1][1])
+            finally:
+                rows.close()
+
+
 if __name__ == '__main__':
     unittest.main()

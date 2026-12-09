@@ -11,7 +11,7 @@ from history_run10 import blobs
 from integrate_run10_references import source
 from run10_reference_records import doi
 from search_run11_bibliography import OUT, ROOT, SCOPE, TEMP, digest, read, stamp, write
-from storage import logical_paths, matching_logical
+from storage import iter_part_lines, logical_parts, logical_paths, matching_logical, unpack
 
 REPORT = TEMP / "reports/RUN-0013-chapter-regression.json"
 RUN = "RUN-0013"
@@ -42,7 +42,7 @@ def input_queries():
 def filtered_rows(repo, rev, get, manifest, dataset, terms):
     name = dataset + ".jsonl"
     relative = "temp/" + name
-    active = {"temp/" + p["path"] for p in manifest[name]["parts"]} if name in manifest else {relative}
+    active = {"temp/" + p["path"]: p for p in manifest[name]["parts"]} if name in manifest else {relative: {'path': name}}
     expressions = [arg for t in terms for arg in ("-e", t)]
     proc = subprocess.run(["git", "-C", str(repo), "grep", "-l", "-F", *expressions, rev, "--",
                            relative, "temp/partitions/" + dataset], capture_output=True, encoding="utf8")
@@ -50,7 +50,7 @@ def filtered_rows(repo, rev, get, manifest, dataset, terms):
         raise RuntimeError(proc.stderr)
     files = {s.split(":", 1)[1] for s in proc.stdout.splitlines()}
     needles = [t.encode() for t in terms]
-    return [json.loads(line) for path in sorted(files & active) for line in get(rev, path).splitlines()
+    return [json.loads(line) for path in sorted(files & active.keys()) for line in unpack(get(rev, path), active[path]).splitlines()
             if any(needle in line for needle in needles)]
 
 
@@ -135,13 +135,12 @@ def prepare(repo, ref, regression_proof):
 def matching_unindexed(dataset, field, value):
     # Both identifiers here contain literal ASCII in historical JSON transport.
     needle = value.encode("ascii")
-    for filename in logical_paths(dataset + ".jsonl"):
-        with filename.open("rb") as handle:
-            for line in handle:
-                if needle in line:
-                    row = json.loads(line)
-                    if row.get(field) == value:
-                        yield row
+    for part in logical_parts(dataset + ".jsonl"):
+        for line in iter_part_lines(TEMP, part):
+            if needle in line:
+                row = json.loads(line)
+                if row.get(field) == value:
+                    yield row
 
 
 def register(canonical):

@@ -11,6 +11,8 @@ import time
 
 import audit_run
 from checkpoint_cp10 import require
+from io import BytesIO
+from storage import iter_part_lines, read_part, unpack
 from history_run10 import blobs
 from escalate_unknown_run7 import parts_for
 from search_run11_bibliography import ROOT, STATE, TEMP, digest, read
@@ -21,7 +23,9 @@ CANDIDATE=TEMP/"snapshots/checkpoints/CP-0013.json"
 
 class LogicalRows:
     def __init__(self, base, name, parts):
-        self.paths=[base/p["path"] for p in parts] if parts else [base/name]
+        self.base = base
+        self.parts = parts or [{'path': name}]
+        self.paths = [base / p['path'] for p in self.parts]
         if parts:
             self.length=sum(p["records"] for p in parts)
         else:
@@ -34,21 +38,22 @@ class LogicalRows:
         return self.length
 
     def __iter__(self):
-        for n,path in enumerate(self.paths):
-            with path.open("rb") as f:
-                pos=0
-                for line in f:
-                    if line.strip():
-                        self.position=(n<<32)|pos
-                        self.current=json.loads(line)
-                        yield self.current
-                    pos+=len(line)
+        for n, part in enumerate(self.parts):
+            pos = 0
+            for line in iter_part_lines(self.base, part):
+                if line.strip():
+                    self.position = (n << 32) | pos
+                    self.current = json.loads(line)
+                    yield self.current
+                pos += len(line)
 
     @lru_cache(maxsize=256)
     def read_at(self, position):
         n=position>>32
         if n not in self.files:
-            self.files[n]=self.paths[n].open("rb")
+            part = self.parts[n]
+            self.files[n] = (BytesIO(read_part(self.base, part)) if part.get('storage')
+                             else self.paths[n].open('rb'))
             if len(self.files)>12:
                 _,old=self.files.popitem(last=False)
                 old.close()
@@ -116,8 +121,8 @@ class FullAudit(audit_run.Audit):
             return super().validate_records(kind,records,name)
         validator=self.validator(kind)
         require(validator is not None,"Missing schema "+kind)
-        for path in records.paths:
-            raw=path.read_bytes()
+        for part, path in zip(records.parts, records.paths, strict=True):
+            raw = read_part(records.base, part)
             checksum=sha256(raw).hexdigest()
             verified=self.schema_ledger["parts"].get(part_key(kind,checksum))
             if verified:
@@ -153,7 +158,7 @@ def run(out,ledger=None,staged_exports=None,*,candidate=CANDIDATE,state_file=STA
     bound=digest(candidate)
     with blobs() as get:
         m=json.loads(get(baseline,"temp/partitions/manifest.json"))
-        prior=[json.loads(line) for part in parts_for("assessments",m) for line in get(baseline,"temp/"+part["path"]).splitlines() if line]
+        prior=[json.loads(line) for part in parts_for("assessments",m) for line in unpack(get(baseline,"temp/"+part["path"]),part).splitlines() if line]
     engine=FullAudit(ROOT,out,datetime.fromisoformat(cp["created_at_utc"]))
     engine.state_file=state_file
     if staged_exports is not None:

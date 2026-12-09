@@ -65,10 +65,140 @@ AUTHOR_DEFAULTS = {
     'sources': [],
 }
 
+ADDITIONAL_DEFAULTS = {
+    'aliases': {
+        'historical_key': None,
+    },
+    'assessments': {
+        'baseline': '',
+        'baseline_records': [],
+        'biological_implications': '',
+        'cascade_event_id': None,
+        'citation_roles': [],
+        'condition_levels': [],
+        'counter_evidence_types': [],
+        'dataset_records': [],
+        'degeneracy_conditions': [],
+        'discard_reason': None,
+        'effect': '',
+        'engineering_implications': '',
+        'excitation_requirements': [],
+        'external_measurement_sources': [],
+        'gauge_freedoms': [],
+        'measurement_model': None,
+        'metric_records': [],
+        'observability_argument_locator': [],
+        'observability_assumptions': [],
+        'proof_record': None,
+        'provenance_upload_ids': [],
+        'rejection_codes': [],
+        'scale_prior_details': [],
+        'state_variables': [],
+        'superseded_by_assessment_id': None,
+    },
+    'citation-edges': {
+        'context_locators': [],
+        'occurrence_ids': [],
+    },
+    'merged-work-audit': {
+        'abstract_items': [],
+        'eid': None,
+        'merge_history': [],
+        'number': None,
+        'pages': None,
+        'publisher': None,
+        'seed_ids': [],
+        'venue': None,
+        'volume': None,
+    },
+    'organizations': {
+        'external_ids': {},
+        'historical_relations': [],
+        'parent_org_id': None,
+        'ror': None,
+        'valid_from': None,
+        'valid_to': None,
+    },
+    'project-relations': {
+        'valid_from': None,
+        'valid_to': None,
+    },
+    'queries': {
+        'api_version': None,
+        'count_after_dedup': None,
+        'count_before_dedup': None,
+        'cursor_in': None,
+        'cursor_out': None,
+        'error_code': None,
+        'error_message': None,
+        'field_states': {},
+        'new_work_count': None,
+        'new_work_ids': [],
+        'queried_at_utc': None,
+        'raw_parameters': {},
+        'rerun_reason': None,
+        'result_identifiers': [],
+        'retry_at': None,
+        'returned_count': None,
+        'reused_query_id': None,
+        'visible_total': None,
+    },
+    'reference-coverage': {
+        'deposited_reference_count': None,
+        'doi': None,
+        'returned_reference_count': None,
+    },
+    'reference-occurrences': {
+        'candidate_ids': [],
+        'cited_work_id': None,
+        'failure_reason': None,
+        'field_states': {},
+        'page': None,
+        'reference_label': None,
+    },
+    'source-list-coverage': {
+        'cursor': None,
+        'distinct_count': None,
+        'pending_version_relation_source_ids': [],
+        'returned_count': None,
+        'unresolved_source_ids': [],
+        'visible_total': None,
+    },
+    'source-observations': {
+        'http_status': None,
+        'queried_at_utc': None,
+        'returned_count': None,
+        'source_result_identifiers': [],
+        'source_search_query_count': None,
+        'visible_total': None,
+    },
+    'uploads': {
+        'discovery_path': [],
+        'duplicate_of_upload_id': None,
+        'field_states': {},
+        'internal_batch_id': None,
+    },
+    'versions': {
+        'field_states': {},
+        'file_records': [],
+        'identifiers': {},
+        'related_version_ids': [],
+        'version_date': None,
+    },
+}
+
 FORMATS = {
     ENCODING: ('task_defaults_version', DEFAULTS),
     WORK_ENCODING: ('work_defaults_version', WORK_DEFAULTS),
     AUTHOR_ENCODING: ('author_defaults_version', AUTHOR_DEFAULTS),
+    **{f'{name}-defaults-v1': (name.replace('-', '_') + '_defaults_version', defaults)
+       for name, defaults in ADDITIONAL_DEFAULTS.items()},
+}
+DATASET_ENCODINGS = {
+    'tasks': ENCODING,
+    'works': WORK_ENCODING,
+    'authors': AUTHOR_ENCODING,
+    **{name: f'{name}-defaults-v1' for name in ADDITIONAL_DEFAULTS},
 }
 PREFIXES = {encoding: ('{"' + field + '":').encode()
             for encoding, (field, _) in FORMATS.items()}
@@ -77,7 +207,7 @@ _STRING = rb'"(?:[^"\\]++|\\.)*+"'
 _KEY = re.compile(rb'"([A-Za-z0-9_]+)":')
 _ATOM = re.compile(rb'(?:' + _STRING + rb'|null|true|false|-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)(?=[,}])')
 _NESTED = re.compile(_STRING + rb'|[{}\[\]]')
-_LAYOUT = re.compile(rb'\{"_layout":([1-9][0-9]*),')
+_LAYOUT = re.compile(rb'\{"_layout":([1-9][0-9]*)(?:,|(?=}))')
 
 
 def compact(value):
@@ -220,7 +350,12 @@ def encode_part(raw, encoding=ENCODING):
     except (ValueError, IndexError):
         return raw
     frequency = Counter(layouts)
-    ordered = [layout for layout, _ in frequency.most_common()]
+    if encoding in (ENCODING, WORK_ENCODING, AUTHOR_ENCODING):
+        ordered = [layout for layout, _ in frequency.most_common()]
+    else:
+        ordered = list(frequency)
+        primary = max(range(len(ordered)), key=lambda i: frequency[ordered[i]])
+        ordered[0], ordered[primary] = ordered[primary], ordered[0]
     if any(not keys or len(set(keys)) != len(keys) or b'_layout' in keys for keys in ordered):
         return raw
     indices = {keys: i for i, keys in enumerate(ordered)}

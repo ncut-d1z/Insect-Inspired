@@ -1,7 +1,7 @@
 """Snapshot JSONL partition transport. Records and IDs do not change."""
 from pathlib import Path
 import json,hashlib,re
-from task_defaults import AUTHOR_ENCODING, ENCODING, TRANSPORT_PREFIXES, WORK_ENCODING, pack, unpack
+from task_defaults import DATASET_ENCODINGS, TRANSPORT_PREFIXES, pack, unpack
 
 REPO = Path(__file__).resolve().parents[1]
 TEMP = REPO / 'temp'
@@ -37,7 +37,7 @@ def read_part(base, part):
 def partition_payload(name, path, raw, count, checksum=None):
     info = dict(path=path, bytes=len(raw), records=count,
                 sha256=checksum or hashlib.sha256(raw).hexdigest())
-    encoding = {'tasks': ENCODING, 'works': WORK_ENCODING, 'authors': AUTHOR_ENCODING}.get(name.removesuffix('.jsonl'))
+    encoding = DATASET_ENCODINGS.get(name.removesuffix('.jsonl'))
     return pack(raw, info, encoding) if encoding is not None else (raw, info)
 
 
@@ -49,7 +49,7 @@ def iter_part_lines(base, part, *, candidate=None):
         with path.open('rb') as source:
             first = source.readline()
             if first.startswith(TRANSPORT_PREFIXES):
-                raise ValueError('Task transport has no manifest binding: ' + part['path'])
+                raise ValueError('Sparse JSONL transport has no manifest binding: ' + part['path'])
             if first:
                 yield first
             yield from source
@@ -104,7 +104,7 @@ def matching_logical(name, matching, base=TEMP):
         return
     select = row_predicate(name, matching)
     # Omitted values never intersect the indexed key prefix.
-    candidate = prefix_candidate(name, matching) if name in ('tasks.jsonl', 'works.jsonl') else None
+    candidate = prefix_candidate(name, matching) if name in ('tasks.jsonl', 'works.jsonl', 'citation-edges.jsonl', 'reference-occurrences.jsonl') else None
     for part in logical_parts(name, base):
         for raw in iter_part_lines(base, part, candidate=candidate):
             if raw.isspace():

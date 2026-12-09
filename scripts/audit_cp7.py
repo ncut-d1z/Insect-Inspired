@@ -15,6 +15,7 @@ import json
 from pathlib import Path, PurePosixPath
 import subprocess
 import sys
+from storage import unpack
 
 import audit_run as original
 
@@ -162,7 +163,7 @@ def logical_assessment_bytes(read_file):
         return read_file('temp/assessments.jsonl'), manifest_raw
     parts = []
     for part in item['parts']:
-        raw = read_file('temp/' + safe_relative(part['path']))
+        raw = unpack(read_file('temp/' + safe_relative(part['path'])), part)
         if not (len(raw) == part['bytes'] and sha_bytes(raw) == part['sha256']
                 and sum(bool(line.strip()) for line in raw.splitlines()) == part['records']):
             raise ValueError('Assessment partition differs: ' + part['path'])
