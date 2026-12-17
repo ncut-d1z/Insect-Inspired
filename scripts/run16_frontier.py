@@ -162,6 +162,25 @@ def register_version_reviews(ledger, path, *, review_run_id=None):
                         raise ValueError(f"Expected publisher bibliography {row['task_id']}")
                     locator = row["doi"]
                     url = "https://doi.org/" + locator
+                elif openalex_query := printing.get("openalex_query"):
+                    q = receipt(openalex_query)
+                    locator = printing["openalex"]
+                    url = "https://openalex.org/" + locator
+                    matches = [record for record in q.get("records", [])
+                               if record.get("id") == url]
+                    if (q["source_id"] != "openalex" or q["status"] != "success"
+                            or len(matches) != 1):
+                        raise ValueError(f"Missing OpenAlex edition {locator}")
+                    record = matches[0]
+                    bib = record["biblio"]
+                    if (doi(record["doi"]) != row["doi"]
+                            or str(record["publication_year"]) != printing["year"]
+                            or bib["volume"] != printing["volume"]
+                            or bib.get("issue") != printing.get("issue")
+                            or f"{bib['first_page']}-{bib['last_page']}" != printing["pages"]):
+                        raise ValueError(f"OpenAlex issue changed {locator}")
+                    identifiers["openalex"] = locator
+                    section = "Indexed journal issue and pagination"
                 else:
                     q = receipt(printing["med_query"])
                     identifiers["pmid"] = printing["pmid"]
