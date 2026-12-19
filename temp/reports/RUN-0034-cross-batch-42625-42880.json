@@ -1,0 +1,402 @@
+{
+  "run_id": "RUN-0034",
+  "batches": [
+    {
+      "batch": "42625-42752.json",
+      "sha256": "bfb64ddeb4c35dcd617e158b91e90941502fa9b01d0e618e19bf49bca85b84b1",
+      "positions": {
+        "crossref": 3756,
+        "openalex": 89,
+        "europepmc": 49
+      },
+      "identifier_counts": {
+        "single": 2739,
+        "missing": 1155
+      },
+      "distinct": 2287
+    },
+    {
+      "batch": "42753-42880.json",
+      "sha256": "bde3c86cfacf26b0312d5bf23ff544b0be7d0a76b4d2a9a788998643daa76c30",
+      "positions": {
+        "europepmc": 49,
+        "crossref": 2261
+      },
+      "identifier_counts": {
+        "single": 1440,
+        "missing": 870
+      },
+      "distinct": 1263
+    }
+  ],
+  "distinct_identifiers": 3221,
+  "shared_identifiers": 329,
+  "distinct_parent_identifier_pairs": 4170,
+  "unidentified_positions": 2025,
+  "parents_with_unidentified_positions": 119,
+  "metadata_query": "Q-RUN34-ID-42753-42880-CHECK-CR-4239a973a137fb628025-A1",
+  "metadata_sha256": "80846c36e1ceeb2f17853a38c4f1ec7acef6ae10d65757ef00589c302d55fc39",
+  "scope": "Exact single identifiers from raw_ids. Compare nonempty year, volume and first-page within shared identifiers, plus the second batch repeated pair. No canonical merges, corrections or version closures.",
+  "locator": "[work_id, query_id, 1-based position within parent reference list, differing fields]. Missing fields do not count as agreement.",
+  "notes_zh": "Peusner 的两条引文均与登记年份、卷和起页相符。Rott 的 27b 与 27 可能涉及分册表示。页码差异可能涉及具体引页。保留所有原始位置，版本关系待核。",
+  "reviews": [
+    {
+      "doi": "10.1152/jn.1978.41.3.542",
+      "crossref": {
+        "year": "1978",
+        "volume": "41",
+        "first-page": "542"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-bfa3a1c07d182c4def0a",
+          "Q-RUN34-B42753-DEP-02-A1",
+          3,
+          {
+            "volume": "47"
+          }
+        ]
+      ],
+      "positions_examined": 5,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1037/h0055392",
+      "crossref": {
+        "year": "1954",
+        "volume": "47",
+        "first-page": "381"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-7884be6c5831a4c9abda",
+          "Q-RUN34-B42753-DEP-01-A1",
+          3,
+          {
+            "first-page": "1381"
+          }
+        ]
+      ],
+      "positions_examined": 6,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1152/jappl.1973.35.5.695",
+      "crossref": {
+        "year": "1973",
+        "volume": "35",
+        "first-page": "695"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-1f97532726f79dbdc3a0",
+          "Q-RUN34-B42753-DEP-02-A1",
+          5,
+          {
+            "first-page": "696"
+          }
+        ]
+      ],
+      "positions_examined": 2,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1111/j.1432-1033.1972.tb02128.x",
+      "crossref": {
+        "year": "1972",
+        "volume": "30",
+        "first-page": "571"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-a9ea1b74d1951eb1d1f7",
+          "Q-RUN34-B42625-DEP-03-A1",
+          51,
+          {
+            "first-page": "57"
+          }
+        ]
+      ],
+      "positions_examined": 3,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1002/eji.1830020611",
+      "crossref": {
+        "year": "1972",
+        "volume": "2",
+        "first-page": "523"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-a9ea1b74d1951eb1d1f7",
+          "Q-RUN34-B42625-DEP-03-A1",
+          127,
+          {
+            "first-page": "524"
+          }
+        ]
+      ],
+      "positions_examined": 4,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.4049/jimmunol.103.3.491",
+      "crossref": {
+        "year": "1969",
+        "volume": "103",
+        "first-page": "491"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-55c5798912fdfa23a05d",
+          "Q-RUN34-B42753-DEP-01-A1",
+          20,
+          {
+            "first-page": "401"
+          }
+        ]
+      ],
+      "positions_examined": 2,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1146/annurev.bi.42.070173.002545",
+      "crossref": {
+        "year": "1973",
+        "volume": "42",
+        "first-page": "541"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-43c7deeb2196056ad3f5",
+          "Q-RUN34-B42625-DEP-03-A1",
+          329,
+          {
+            "volume": "43"
+          }
+        ],
+        [
+          "W-R12-a9ea1b74d1951eb1d1f7",
+          "Q-RUN34-B42625-DEP-03-A1",
+          315,
+          {
+            "volume": "43"
+          }
+        ]
+      ],
+      "positions_examined": 9,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1126/science.177.4053.949",
+      "crossref": {
+        "year": "1972",
+        "volume": "177",
+        "first-page": "949"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-bb64baa73831f659f14b",
+          "Q-RUN34-B42625-DEP-03-A1",
+          1,
+          {
+            "volume": "117"
+          }
+        ]
+      ],
+      "positions_examined": 9,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1038/246152a0",
+      "crossref": {
+        "year": "1973",
+        "volume": "246",
+        "first-page": "152"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-43c7deeb2196056ad3f5",
+          "Q-RUN34-B42625-DEP-03-A1",
+          199,
+          {
+            "volume": "236"
+          }
+        ],
+        [
+          "W-R12-a9ea1b74d1951eb1d1f7",
+          "Q-RUN34-B42625-DEP-03-A1",
+          616,
+          {
+            "volume": "236"
+          }
+        ]
+      ],
+      "positions_examined": 4,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1126/science.178.4063.867",
+      "crossref": {
+        "year": "1972",
+        "volume": "178",
+        "first-page": "867"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-a9ea1b74d1951eb1d1f7",
+          "Q-RUN34-B42625-DEP-03-A1",
+          621,
+          {
+            "first-page": "866"
+          }
+        ]
+      ],
+      "positions_examined": 4,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1083/jcb.60.1.236",
+      "crossref": {
+        "year": "1974",
+        "volume": "60",
+        "first-page": "236"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-d761e5f79732c08308c2",
+          "Q-RUN34-B42753-DEP-01-A1",
+          174,
+          {
+            "year": "1973"
+          }
+        ]
+      ],
+      "positions_examined": 4,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1016/s0021-9258(18)94389-9",
+      "crossref": {
+        "year": "1969",
+        "volume": "244",
+        "first-page": "529"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-2bd8e333b5caeaa9847a",
+          "Q-RUN34-B42753-DEP-01-A1",
+          144,
+          {
+            "volume": "224"
+          }
+        ]
+      ],
+      "positions_examined": 3,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1111/j.1749-6632.1964.tb14213.x",
+      "crossref": {
+        "year": "1964",
+        "volume": "121",
+        "first-page": "404"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-2d2e005b301d0759590d",
+          "Q-RUN34-B42753-DEP-01-A1",
+          14,
+          {
+            "year": "1974"
+          }
+        ]
+      ],
+      "positions_examined": 2,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1038/newbio237009a0",
+      "crossref": {
+        "year": "1972",
+        "volume": "237",
+        "first-page": "9"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-d761e5f79732c08308c2",
+          "Q-RUN34-B42753-DEP-01-A1",
+          47,
+          {
+            "first-page": "3"
+          }
+        ]
+      ],
+      "positions_examined": 2,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1016/0014-4827(72)90106-1",
+      "crossref": {
+        "year": "1972",
+        "volume": "73",
+        "first-page": "101"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-a9ea1b74d1951eb1d1f7",
+          "Q-RUN34-B42625-DEP-03-A1",
+          163,
+          {
+            "first-page": "100"
+          }
+        ]
+      ],
+      "positions_examined": 2,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1515/znb-1972-0303",
+      "crossref": {
+        "year": "1972",
+        "volume": "27",
+        "first-page": "227"
+      },
+      "conflicting_positions": [
+        [
+          "W-R12-d761e5f79732c08308c2",
+          "Q-RUN34-B42753-DEP-01-A1",
+          213,
+          {
+            "volume": "27b"
+          }
+        ]
+      ],
+      "positions_examined": 2,
+      "repeat_positions": []
+    },
+    {
+      "doi": "10.1016/0306-4522(77)90090-2",
+      "crossref": {
+        "year": "1977",
+        "volume": "2",
+        "first-page": "209"
+      },
+      "conflicting_positions": [],
+      "positions_examined": 2,
+      "repeat_positions": [
+        [
+          "W-R12-d14e9d56e8b71cfe296e",
+          "Q-RUN34-B42753-DEP-02-A1",
+          24
+        ],
+        [
+          "W-R12-d14e9d56e8b71cfe296e",
+          "Q-RUN34-B42753-DEP-02-A1",
+          25
+        ]
+      ]
+    }
+  ]
+}
