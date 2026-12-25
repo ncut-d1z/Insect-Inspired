@@ -542,7 +542,7 @@ class Batch:
                  verification_status="source_supported",date=self.now[:10]))
 
     def queries(self,paths):
-        apis={"crossref":"Crossref REST v1","europepmc":"Europe PMC REST","publisher":"bioRxiv publisher metadata","openalex":"OpenAlex REST",
+        apis={"opencitations":"OpenCitations Index API v2","crossref":"Crossref REST v1","europepmc":"Europe PMC REST","publisher":"bioRxiv publisher metadata","openalex":"OpenAlex REST",
               "semantic_scholar":"Semantic Scholar Academic Graph v1","ror":"Research Organization Registry v2",
               "orcid":"ORCID Public API v3.0"}
         for path in sorted(paths):
@@ -554,7 +554,9 @@ class Batch:
             src=source(q,qid,"Bibliographic query receipt","请求级书目登记。")
             received=q.get("returned_count");ok=q["status"]=="success"
             records=q.get("records",[]);result=[]
+            if sid=="opencitations" and ok:received=len(records)
             for i,r in enumerate(records,1):
+                if sid=="opencitations":result.append("oci:"+r["oci"]);continue
                 if "version" in r and "doi" in r and sid=="publisher":ident=f"{r['doi']}v{r['version']}"
                 else:ident=r.get("source_identifier") or r.get("DOI") or r.get("doi") or r.get("openalex") or ((str(r.get("source"))+":"+str(r["id"])) if r.get("id") else f"{qid}#item-{i}")
                 result.append(ident)
