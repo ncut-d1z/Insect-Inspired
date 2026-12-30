@@ -188,7 +188,7 @@ class Batch:
     def key_base(family,year,wid):
         spaced=re.sub(r"\s+","_",unicodedata.normalize("NFKD",family.strip()))
         stem=re.sub("[^a-zA-Z0-9_]","",spaced.encode("ascii","ignore").decode()).strip("_")
-        return stem+str(year) if stem else "Temp"+wid.replace("-","")
+        return stem+str(year) if stem and stem[0].isalpha() else "Temp"+wid.replace("-","")
 
     def allocate_key(self,base):
         key=base;n=0
