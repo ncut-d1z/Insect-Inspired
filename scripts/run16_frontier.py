@@ -54,7 +54,7 @@ class Canonical(PreviousCanonical):
     def chapter_matches(raw, record):
         authors = record.get("authors") or []
         surname = norm(authors[0].get("lastName")) if authors else ""
-        initials = "".join(part[0] for part in (authors[0].get("firstName") or "").split()) if authors else ""
+        initials = "".join(part[0] for part in (authors[0].get("firstName") or "").replace("-", " ").split()) if authors else ""
         author = norm(raw.get("author"))
         author_matches = author.startswith(surname) or author == norm(initials) + surname
         pages = str(record.get("pages") or "")
