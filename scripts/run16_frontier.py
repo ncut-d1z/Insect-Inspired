@@ -218,7 +218,7 @@ def register_version_reviews(ledger, path, *, review_run_id=None):
 def register(start, end, state_path, frontier_path, queue, *, focal_name=None, version_round=None,
              initial_cursor=0, inherited_identity_receipts=(), inherited_reviews=None):
     TRANSACTIONS.mkdir(exist_ok=True)
-    prior = sorted(TRANSACTIONS.glob("*.json"))
+    prior = sorted(TRANSACTIONS.glob("*.json"), key=lambda p: int(p.stem.split("-", 1)[0]))
     if start != (read(prior[-1])["next_index"] if prior else initial_cursor):
         raise ValueError("Canonical cursor differs")
     data, inputs, lookups = rows(start, end, state_path=state_path, reports=REPORTS)
