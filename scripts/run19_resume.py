@@ -47,6 +47,8 @@ def restore_batches(revision, state, previous, base_pending, run_id, checkpoint,
     appended, slices, added = [], [], Counter()
     files = git("ls-tree", "-r", "--name-only", revision, "--",
                 f"temp/reports/{run_id}-canonical").decode().splitlines()
+    # Git sorts lexically, so 100097 precedes 99073 across the digit boundary.
+    files.sort(key=lambda path: int(path.rsplit("/", 1)[-1].split("-", 1)[0]))
     for path in files:
         raw = at(revision, path)
         batch = json.loads(raw)
